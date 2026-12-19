@@ -1,0 +1,91 @@
+// 信箱帳號＋雲端存檔（選用）。沒綁信箱就完全不連線，存檔只在這個瀏覽器。
+// 綁定或登入後存檔會備份到伺服器（/acct/*），別的裝置用信箱＋密碼登入就拿得到；兩邊都有存檔時用 mergeSaves 合併。
+// 伺服器模組與 DualSeal／FoxSurvive／FoxTD 是同一份（acct/），改了要同步。
+import { SAVE_KEY, normalize, mergeSaves } from './save.js';
+
+export const ACCT_KEY = 'foxrush.acct.v1';
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const check = {
+  email: v => { v = String(v || '').trim(); if (!EMAIL.test(v)) throw new Error('bad_email'); return v; },
+  pw: v => { v = String(v || ''); if (v.length < 8 || v.length > 72) throw new Error('bad_password'); return v; },
+  code: v => { v = String(v || '').replace(/\D/g, ''); if (v.length !== 6) throw new Error('bad_code'); return v; },
+};
+export const KNOWN_ERRORS = ['bad_email', 'bad_password', 'email_taken', 'already_bound', 'too_soon', 'rate_limited', 'mail_off', 'mail_busy',
+  'mail_failed', 'bad_code', 'code_not_found', 'bad_login', 'banned', 'offline', 'save_too_large', 'signed_out'];
+/** 伺服器的語言代碼 */
+export const mailLang = l => ({ 'zh-Hant': 'zh', 'zh-Hans': 'zh-CN', en: 'en', ja: 'ja' }[l] || 'zh');
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const LOCAL_ONLY = ['lang', 'music', 'sound'];   // 每台裝置各自的設定，不跟著帳號走
+
+export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a), lang = () => 'zh-Hant' }) {
+  const get = k => { try { return JSON.parse(store.getItem(k)); } catch { return null; } };
+  const set = (k, v) => { try { store.setItem(k, JSON.stringify(v)); } catch { /* 存不了就算了 */ } };
+  base = base.replace(/\/$/, '');
+  async function call(method, path, body, token, ms = 10000) {
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), ms);
+    try {
+      const r = await fetchImpl(base + path, { method, signal: ac.signal, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: r.status, body: await r.json().catch(() => null) };
+    } catch { throw new Error('offline'); } finally { clearTimeout(tm); }
+  }
+  const ok = r => { if (r.status === 200) return r.body; throw new Error(r.body?.error || String(r.status)); };
+  const cloud = {
+    st: get(ACCT_KEY) || {}, status: '', lastSync: 0, lastError: '', busy: null, again: false, timer: 0, onChange: null,
+    get email() { return this.st.email || ''; },
+    get signedIn() { return !!(this.st.token && this.st.email); },
+    keep() { set(ACCT_KEY, this.st); },
+    async available() { try { const r = await call('GET', '/acct/ping'); return r.status === 200 && !!r.body?.mail; } catch { return false; } },
+    /** 存檔有變：幾秒後備份 */
+    touch() { if (!this.signedIn) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.sync(), 4000); },
+    /** 抓雲端 → 和本機合併 → 本機有新東西就傳上去。回傳本機有沒有被改到 */
+    sync() {
+      if (!this.signedIn) return Promise.resolve(false);
+      if (this.busy) { this.again = true; return this.busy; }
+      this.busy = (async () => {
+        let changed = false;
+        do {
+          this.again = false; this.status = 'syncing';
+          try { changed = await this.once() || changed; this.status = 'ok'; this.lastSync = Date.now(); }
+          catch (e) { this.status = e.message === 'offline' ? 'offline' : e.message === 'signed_out' ? '' : 'error'; this.lastError = e.message; }
+        } while (this.again && this.signedIn);
+        this.busy = null; if (changed) this.onChange?.();
+        return changed;
+      })();
+      return this.busy;
+    },
+    async once() {
+      for (let i = 0; i < 4; i++) {
+        const r = await call('GET', '/acct/save', undefined, this.st.token);
+        if (r.status === 401) { this.st = {}; this.keep(); throw new Error('signed_out'); }   // 在別處改了密碼：這台登出，存檔留著
+        const srv = ok(r), mine = normalize(get(SAVE_KEY));
+        const all = mergeSaves(mine, srv.data ? normalize(srv.data) : null);
+        for (const k of LOCAL_ONLY) all[k] = mine[k];
+        const changed = !same(all, mine);
+        if (changed) set(SAVE_KEY, all);
+        const up = { ...all }; for (const k of LOCAL_ONLY) delete up[k];
+        if (srv.data && same(up, srv.data)) return changed;
+        const p = await call('PUT', '/acct/save', { baseRev: srv.rev, data: up }, this.st.token);
+        if (p.status === 409) continue;
+        ok(p); return changed;
+      }
+      throw new Error('conflict');
+    },
+    /** 綁定第一步：寄驗證碼（還沒有伺服器上的玩家就先建一個） */
+    async bindRequest(email, password) {
+      for (let i = 0; ; i++) {
+        if (!this.st.token) { const g = ok(await call('POST', '/acct/guest', {})); this.st = { playerId: g.playerId, token: g.token }; this.keep(); }
+        const r = await call('POST', '/acct/bind/request', { email, password, lang: mailLang(lang()) }, this.st.token);
+        if (r.status === 401 && !i) { this.st = {}; this.keep(); continue; }
+        return ok(r);
+      }
+    },
+    async bindConfirm(code) { const b = ok(await call('POST', '/acct/bind/confirm', { code }, this.st.token)); this.st.email = b.email; this.keep(); await this.sync(); return b.email; },
+    async adopt(b) { this.st = { playerId: b.playerId, token: b.token, email: b.email }; this.keep(); await this.sync(); if (this.status !== 'ok') throw new Error(this.lastError || 'offline'); },
+    async login(email, password) { await this.adopt(ok(await call('POST', '/acct/login', { email, password }))); },
+    async resetRequest(email) { ok(await call('POST', '/acct/reset/request', { email, lang: mailLang(lang()) })); },
+    async resetConfirm(email, code, password) { await this.adopt(ok(await call('POST', '/acct/reset/confirm', { email, code, password }))); },
+    /** 登出這台：先備份，存檔留在這個瀏覽器 */
+    async logout() { if (this.signedIn) { await this.sync(); try { await call('POST', '/acct/logout', {}, this.st.token); } catch { /* 離線也照樣登出 */ } } this.st = {}; this.keep(); this.status = ''; },
+  };
+  return cloud;
+}

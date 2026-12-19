@@ -1,0 +1,450 @@
+// 仙狐疾行 規則引擎：純邏輯、固定步長、可在 Node 直接跑（測試與平衡模擬都用這份）。
+// 座標：x 左右（路寬 ±ROAD）、z 往前。隊伍自動前進，玩家只決定 x。
+
+export const ROAD = 3;
+export const SPEED = 13;
+export const DT = 1 / 60;
+export const MAX_COUNT = 9999;
+export const SHOT_RANGE = 22;
+export const BOSS_DIST = 12;
+export const SIM_VER = 1;
+
+export const WEAPONS = {
+  fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
+  frost:   { dmg: 0.72, cd: 0.21, spd: 34, pierce: 1, aoe: 0,   fan: 0.13 },
+  arrow:   { dmg: 0.62, cd: 0.30, spd: 48, pierce: 3, aoe: 0,   fan: 0 },
+  thunder: { dmg: 2.2,  cd: 0.80, spd: 34, pierce: 1, aoe: 1.5, fan: 0 },
+};
+export const WEAPON_IDS = Object.keys(WEAPONS);
+export const MAX_WLV = 6;
+
+export const HEROES = [
+  { id: 'chili',     weapon: 'fire',    fox: 'fox_fire_0',    price: 0,    color: '#ff7a45' },
+  { id: 'shuanghua', weapon: 'frost',   fox: 'fox_water_0',   price: 300,  color: '#69c0ff' },
+  { id: 'yuxian',    weapon: 'arrow',   fox: 'fox_wood_0',    price: 800,  color: '#5fb8c9' },
+  { id: 'xinglan',   weapon: 'thunder', fox: 'fox_thunder_0', price: 1500, color: '#a68be0' },
+];
+export const heroOf = id => HEROES.find(h => h.id === id) || HEROES[0];
+
+export const UPGRADES = {
+  start: { max: 20, base: 40, grow: 1.32 },  // 起始分身 +1
+  power: { max: 20, base: 50, grow: 1.32 },  // 火力 +6%
+  jade:  { max: 10, base: 60, grow: 1.45 },  // 靈玉 +8%
+};
+export const upCost = (id, lv) => Math.round(UPGRADES[id].base * Math.pow(UPGRADES[id].grow, lv) / 5) * 5;
+
+export const THEMES = ['meadow', 'forest', 'snow', 'volcano', 'sea', 'moon'];
+export const themeOf = level => THEMES[Math.floor((level - 1) / 3) % THEMES.length];
+
+const FOES = {
+  meadow:  ['e_rat', 'e_toad', 'e_toadling', 'e_sprite'],
+  forest:  ['e_wolf', 'e_bat', 'e_guanguan', 'e_mukui'],
+  snow:    ['e_tiangou', 'e_ghost', 'e_golem', 'e_qinyuan'],
+  volcano: ['e_huoshu', 'e_imp', 'e_wisp', 'e_tortoise'],
+  sea:     ['e_jiao', 'e_ao', 'e_chiru', 'e_lizard'],
+  moon:    ['e_raven', 'e_shade', 'e_xuanbao', 'e_bonelord'],
+};
+const BOSSES = ['e_fengxi', 'e_luwu', 'e_taowu', 'e_bifang', 'e_xiangliu', 'e_hundun',
+  'e_qiongqi', 'e_taotie', 'e_jiuying', 'e_zhulong', 'e_jiufeng', 'e_kui'];
+export const bossSprite = level => BOSSES[(level - 1) % BOSSES.length];
+
+export function rng32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- 門 ----------
+/** 門對人數的效果；武器類的門不改人數 */
+export function applyOp(count, op, val) {
+  let c = count;
+  if (op === 'add') c = count + val;
+  else if (op === 'sub') c = count - val;
+  else if (op === 'mul') c = count * val;
+  else if (op === 'div') c = Math.ceil(count / val);
+  return Math.max(0, Math.min(MAX_COUNT, c));
+}
+/** 人數門檻沒過：被結界彈開，損失三成 */
+export const repelLoss = count => Math.max(1, Math.floor(count * 0.3));
+export const isGoodOp = op => op === 'add' || op === 'mul' || op === 'wpn' || op === 'lvl';
+
+/** 走進這道門之後的結果（不改 state），測試與機器人共用 */
+export function gateResult(count, wlv, g) {
+  if (g.need && count < g.need) return { count: count - repelLoss(count), wlv, repel: true };
+  if (g.op === 'lvl') return { count, wlv: Math.min(MAX_WLV, wlv + g.val) };
+  if (g.op === 'wpn') return { count, wlv };
+  return { count: applyOp(count, g.op, g.val), wlv };
+}
+
+// ---------- 關卡生成 ----------
+const SEG = 26;
+// 關卡是照「預期玩家強度」出的：預期起始分身與火力隨關卡慢慢長，逼玩家回去強化
+const expStart = level => 5 + Math.min(level - 1, 40) * 0.6;
+const hardness = level => 1 + Math.min(level - 1, 40) * 0.028;
+const wMul = wlv => 1 + 0.4 * (wlv - 1);
+
+export function genLevel(level) {
+  const r = rng32(level * 7919 + 13);
+  const pick = arr => arr[Math.floor(r() * arr.length)];
+  const rr = (a, b) => a + r() * (b - a);
+  const ri = (a, b) => Math.floor(rr(a, b + 1));
+  const theme = themeOf(level);
+  const ents = [];
+  let est = Math.round(expStart(level)); // 走得好的話大約有幾隻
+  let estW = 1;                          // 走得好的話武器幾級
+  const segs = 10 + Math.min(level, 14);
+  const cap = 50 + Math.min(level, 40) * 14;   // 超過這個數就不再給乘法，數字才不會爆
+  const H = hardness(level);
+
+  const addV = () => Math.max(3, Math.round(rr(0.35, 0.9) * Math.min(est, 60) + rr(2, 6)));
+  const subV = () => Math.max(2, Math.round(rr(0.2, 0.45) * est));
+  const mk = (op, val, need) => ({ op, val, need: need || 0 });
+  const good = () => (r() < 0.3 && est < cap ? mk('mul', r() < 0.2 && level > 2 ? 3 : 2) : mk('add', addV()));
+  const bad = () => (r() < 0.35 && est > 6 ? mk('div', r() < 0.25 ? 3 : 2) : mk('sub', subV()));
+  const bestCount = gs => Math.max(...gs.map(g => gateResult(est, 1, g).count));
+
+  function gateRow(z, kind) {
+    let gs;
+    if (kind === 'easy') gs = [good(), r() < 0.5 ? bad() : mk('add', Math.max(1, Math.round(addV() * 0.3)))];
+    else if (kind === 'tricky' && est >= cap) gs = [mk('add', addV()), r() < 0.5 ? bad() : mk('add', Math.round(addV() * 0.4))];
+    else if (kind === 'tricky') {
+      // 加法和乘法哪個好要看現在幾隻
+      const m = r() < 0.25 && level > 3 ? 3 : 2;
+      const a = Math.max(2, Math.round(est * (m - 1) * rr(0.55, 1.6)));
+      gs = [mk('add', a), mk('mul', m)];
+    } else if (kind === 'bad') gs = [mk('sub', subV()), mk('div', r() < 0.3 ? 3 : 2)];
+    else if (kind === 'weapon') {
+      const w = mk('wpn', pick(WEAPON_IDS));
+      gs = [r() < 0.6 ? mk('lvl', 1) : w, r() < 0.5 ? w : mk('add', addV())];
+      if (gs[0] === gs[1]) gs[1] = mk('lvl', 1);
+    } else if (kind === 'thr') {
+      // 人數門檻：夠多才拿得到大獎，不夠會被彈開
+      const need = Math.max(4, Math.round(est * rr(0.7, 1.0)));
+      const prize = r() < 0.5 && est < cap ? mk('mul', level > 4 && r() < 0.3 ? 3 : 2, need) : mk('lvl', 1, need);
+      gs = [prize, mk('add', Math.max(2, Math.round(addV() * 0.5)))];
+    }
+    if (level >= 4 && r() < 0.35 && kind !== 'thr') gs.push(r() < 0.5 ? bad() : good());
+    for (let i = gs.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [gs[i], gs[j]] = [gs[j], gs[i]]; }
+    const w = 2 * ROAD / gs.length;
+    gs.forEach((g, i) => { g.x0 = -ROAD + i * w; g.x1 = g.x0 + w; });
+    ents.push({ k: 'gate', z, gates: gs, used: false });
+    const b = bestCount(gs);
+    if (b <= est && gs.some(g => g.op === 'lvl')) estW = Math.min(MAX_WLV, estW + 1);
+    else est = Math.max(1, b);
+  }
+
+  function foeRow(z) {
+    const total = Math.max(2, Math.round(est * rr(0.45, 0.95)));
+    const full = r() < 0.45;                    // 整條路都是，躲不掉
+    const n = full ? ri(3, 5) : ri(1, 3);
+    const side = r() < 0.5 ? -1 : 1;
+    const sprite = pick(FOES[theme]);
+    for (let i = 0; i < n; i++) {
+      const x = full ? -ROAD + 0.7 + (2 * ROAD - 1.4) * (n === 1 ? 0.5 : i / (n - 1))
+        : side * (0.6 + i * 1.05);
+      const pow = Math.max(1, Math.round(total / n));
+      const hp = pow * 2.3 * H * wMul(estW) * Math.pow(est, -0.15) * 1.6;
+      ents.push({ k: 'foe', z: z + (i % 2) * 1.4, x, hp, hpMax: hp, pow, r: 0.55, sprite, dead: false });
+    }
+    est = Math.max(1, Math.round(est - total * (full ? 0.22 : 0.05)));
+  }
+
+  function rockRow(z) {
+    const gap = ri(0, 2);                       // 哪一條留空
+    for (let i = 0; i < 3; i++) {
+      const x = -2 + i * 2;
+      if (i === gap) { for (let j = 0; j < 4; j++) ents.push({ k: 'jade', z: z - 4 + j * 2.6, x, v: 2 + Math.floor(level / 4), got: false }); }
+      else if (r() < 0.8) ents.push({ k: 'rock', z, x, r: 0.75, hit: false });
+    }
+  }
+
+  function urnRow(z) {
+    const x = rr(-2, 2);
+    const gift = Math.max(3, Math.round(est * rr(0.25, 0.5)));
+    const hp = Math.max(6, Math.pow(est, 0.85) * 3.33 * wMul(estW) * rr(0.45, 0.75));
+    ents.push({ k: 'urn', z, x, hp, hpMax: hp, gift, r: 0.6, dead: false });
+    est += Math.round(gift * 0.7);
+    for (let j = 0; j < 3; j++) ents.push({ k: 'jade', z: z + 5 + j * 2.4, x: -x, v: 2 + Math.floor(level / 4), got: false });
+  }
+
+  let z = 30;
+  for (let i = 0; i < segs; i++, z += SEG) {
+    const m = i % 6;
+    if (i === 0) gateRow(z, 'easy');
+    else if (level === 1) { m % 2 ? foeRow(z) : gateRow(z, i < 5 ? 'easy' : 'tricky'); }
+    else if (m === 1 || m === 4) foeRow(z);
+    else if (m === 2) gateRow(z, r() < 0.5 ? 'tricky' : 'easy');
+    else if (m === 3) (r() < 0.5 ? rockRow : urnRow)(z);
+    else if (m === 5) gateRow(z, level >= 2 && r() < 0.55 ? 'thr' : 'weapon');
+    else gateRow(z, r() < 0.2 && level > 2 ? 'bad' : r() < 0.5 ? 'weapon' : 'easy');
+  }
+  const length = z + 10;
+  const bossHp = Math.pow(est, 0.85) * 3.33 * wMul(estW) * H * (7 + Math.min(level, 40) * 0.2);
+  ents.sort((a, b) => a.z - b.z);
+  return { level, theme, ents, length, est, boss: { hp: bossHp, sprite: bossSprite(level) } };
+}
+
+// ---------- 一局 ----------
+export function createRun(level, opt = {}) {
+  const hero = heroOf(opt.hero);
+  const up = opt.up || {};
+  let start = 5 + (up.start || 0);
+  if (hero.id === 'chili') start += 2;
+  const lv = genLevel(level);
+  return {
+    level, theme: lv.theme, hero: hero.id, length: lv.length, par: lv.est,
+    t: 0, z: 0, x: 0, count: start, peak: start,
+    wpn: hero.weapon, wlv: hero.id === 'xinglan' ? 2 : 1, cd: 0.4,
+    powMul: 1 + 0.06 * (up.power || 0), jadeMul: (1 + 0.08 * (up.jade || 0)) * (hero.id === 'yuxian' ? 1.2 : 1),
+    guard: hero.id === 'shuanghua' ? 0.75 : 1,
+    ents: lv.ents, head: 0, shots: [], jade: 0, kills: 0,
+    phase: 'run', boss: { ...lv.boss, hpMax: lv.boss.hp, x: 0, z: lv.length, r: 1.5, t: 0, next: 2.2, tele: null, n: 0 },
+    events: [],
+  };
+}
+
+export const squadR = count => Math.min(0.35 + 0.15 * Math.sqrt(count), 1.5);
+export const laneOf = x => (x < -1 ? 0 : x > 1 ? 2 : 1);
+export const laneX = i => -2 + i * 2;
+
+function lose(s, n, why, x, z) {
+  n = Math.min(s.count, Math.max(0, Math.round(n)));
+  if (!n) return;
+  s.count -= n;
+  s.events.push({ e: 'loss', n, why, x: x ?? s.x, z: z ?? s.z });
+  if (s.count <= 0) { s.phase = 'lose'; s.events.push({ e: 'lose' }); }
+}
+
+function damage(s, e, dmg, isBoss) {
+  if (isBoss) {
+    if (s.boss.hp <= 0) return;
+    s.boss.hp -= dmg;
+    if (s.boss.hp <= 0) {
+      s.boss.hp = 0; s.phase = 'win'; s.kills++;
+      s.jade += Math.round((10 + s.level * 6) * s.jadeMul);
+      s.events.push({ e: 'bossdie', x: s.boss.x, z: s.boss.z }, { e: 'win' });
+    }
+    return;
+  }
+  if (e.dead) return;
+  e.hp -= dmg;
+  if (e.hp > 0) return;
+  e.dead = true;
+  if (e.k === 'foe') {
+    s.kills++;
+    const j = Math.max(1, Math.round(e.pow * 0.25 * s.jadeMul));
+    s.jade += j;
+    s.events.push({ e: 'kill', x: e.x, z: e.z, jade: j });
+  } else {
+    s.count = Math.min(MAX_COUNT, s.count + e.gift);
+    s.events.push({ e: 'urn', x: e.x, z: e.z, n: e.gift });
+  }
+}
+
+function fire(s) {
+  const W = WEAPONS[s.wpn];
+  const n = Math.max(1, Math.min(8, Math.ceil(Math.sqrt(s.count))));
+  const total = W.dmg * wMul(s.wlv) * s.powMul * Math.pow(s.count, 0.85);
+  const R = squadR(s.count);
+  for (let i = 0; i < n; i++) {
+    const f = n === 1 ? 0 : i / (n - 1) * 2 - 1;
+    s.shots.push({ x: s.x + f * R * 0.8, z: s.z + 0.6, vx: f * W.fan * W.spd, spd: W.spd,
+      dmg: total / n, pierce: W.pierce, aoe: W.aoe, z0: s.z, w: s.wpn, hitIds: null });
+  }
+  s.events.push({ e: 'shot', w: s.wpn });
+}
+
+function stepShots(s) {
+  const B = s.boss, out = [];
+  for (const b of s.shots) {
+    b.z += b.spd * DT; b.x += b.vx * DT;
+    let alive = b.z - b.z0 < SHOT_RANGE && Math.abs(b.x) < ROAD + 1;
+    for (let i = s.head; alive && i < s.ents.length; i++) {
+      const e = s.ents[i];
+      if (e.z > b.z + 1) break;
+      if ((e.k !== 'foe' && e.k !== 'urn') || e.dead) continue;
+      if (Math.abs(e.z - b.z) > 0.7 || Math.abs(e.x - b.x) > e.r + 0.15) continue;
+      if (b.hitIds && b.hitIds.includes(e)) continue;
+      if (b.aoe) {
+        for (let j = s.head; j < s.ents.length && s.ents[j].z < b.z + b.aoe + 1; j++) {
+          const o = s.ents[j];
+          if ((o.k === 'foe' || o.k === 'urn') && !o.dead && Math.hypot(o.x - e.x, o.z - e.z) <= b.aoe) damage(s, o, b.dmg);
+        }
+        s.events.push({ e: 'boom', x: e.x, z: e.z });
+      } else damage(s, e, b.dmg);
+      s.events.push({ e: 'hit', x: b.x, z: b.z, w: b.w });
+      if (--b.pierce <= 0) alive = false; else (b.hitIds || (b.hitIds = [])).push(e);
+    }
+    if (alive && s.phase === 'boss' && Math.abs(B.z - b.z) < 0.8 && Math.abs(B.x - b.x) < B.r) {
+      damage(s, null, b.dmg, true);
+      s.events.push({ e: 'hit', x: b.x, z: b.z, w: b.w, boss: true });
+      alive = false;
+    }
+    if (alive) out.push(b);
+  }
+  s.shots = out;
+}
+
+function stepBoss(s) {
+  const B = s.boss;
+  B.t += DT;
+  B.x = 1.5 * Math.sin(B.t * 0.9);
+  if (B.tele) {
+    B.tele.t -= DT;
+    if (B.tele.t <= 0) {
+      const lanes = B.tele.lanes;
+      s.events.push({ e: 'strike', lanes });
+      if (lanes.includes(laneOf(s.x))) lose(s, Math.max(2, s.count * 0.25) * s.guard, 'boss');
+      B.tele = null;
+    }
+  } else if (B.t >= B.next) {
+    B.n++;
+    const rage = B.t > 24;                       // 拖太久：全場都打，保證會結束
+    const r = rng32(s.level * 131 + B.n * 17)();
+    let lanes;
+    if (rage) lanes = [0, 1, 2];
+    else if (s.level >= 5 && B.n % 3 === 0) { const safe = Math.floor(r * 3); lanes = [0, 1, 2].filter(i => i !== safe); }
+    else lanes = [B.n % 2 ? laneOf(s.x) : Math.floor(r * 3)];
+    B.tele = { lanes, t: 1.1, t0: 1.1 };
+    B.next = B.t + Math.max(1.7, 2.7 - s.level * 0.04);
+    s.events.push({ e: 'tele', lanes });
+  }
+}
+
+/** 前進一格（1/60 秒）。targetX：玩家想去的 x */
+export function step(s, targetX) {
+  if (s.phase === 'win' || s.phase === 'lose') return s;
+  s.t += DT;
+  const lim = ROAD - 0.35;
+  const tx = Math.max(-lim, Math.min(lim, targetX));
+  const dx = tx - s.x, mv = 12 * DT;
+  s.x += Math.abs(dx) <= mv ? dx : Math.sign(dx) * mv;
+
+  const z0 = s.z;
+  if (s.phase === 'run') {
+    s.z += SPEED * DT;
+    if (s.z >= s.length - BOSS_DIST) { s.z = s.length - BOSS_DIST; s.phase = 'boss'; s.events.push({ e: 'boss' }); }
+  }
+  const R = squadR(s.count);
+  for (let i = s.head; i < s.ents.length; i++) {
+    const e = s.ents[i];
+    if (e.z > s.z + 1.5) break;
+    if (e.k === 'gate') {
+      if (!e.used && z0 < e.z && s.z >= e.z) {
+        e.used = true;
+        const g = e.gates.find(g => s.x >= g.x0 && s.x <= g.x1) || e.gates[0];
+        g.taken = true;
+        const res = gateResult(s.count, s.wlv, g);
+        const before = s.count;
+        if (res.repel) lose(s, before - res.count, 'repel');
+        else {
+          if (g.op === 'wpn') s.wpn = g.val;
+          s.wlv = res.wlv;
+          if (res.count < before) lose(s, before - res.count, 'gate'); else s.count = res.count;
+        }
+        s.events.push({ e: 'gate', op: g.op, val: g.val, repel: !!res.repel, good: !res.repel && res.count >= before, x: (g.x0 + g.x1) / 2, z: e.z });
+      }
+    } else if (e.k === 'foe') {
+      if (!e.dead && Math.abs(e.z - s.z) < 0.7 && Math.abs(e.x - s.x) < e.r + R) {
+        e.dead = true;
+        lose(s, Math.ceil(e.pow * e.hp / e.hpMax), 'foe', e.x, e.z);
+      }
+    } else if (e.k === 'rock') {
+      if (!e.hit && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R * 0.6) {
+        e.hit = true;
+        lose(s, Math.max(1, s.count * 0.2), 'rock', e.x, e.z);
+      }
+    } else if (e.k === 'urn') {
+      if (!e.dead && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R) { e.dead = true; s.events.push({ e: 'urnmiss', x: e.x, z: e.z }); }
+    } else if (e.k === 'jade') {
+      if (!e.got && Math.abs(e.z - s.z) < 0.8 && Math.abs(e.x - s.x) < R + 0.6) {
+        e.got = true;
+        const v = Math.max(1, Math.round(e.v * s.jadeMul));
+        s.jade += v;
+        s.events.push({ e: 'jade', x: e.x, z: e.z, n: v });
+      }
+    }
+  }
+  while (s.head < s.ents.length && s.ents[s.head].z < s.z - 3) s.head++;
+  if (s.phase === 'lose') return s;
+
+  s.cd -= DT;
+  if (s.cd <= 0) { fire(s); s.cd += WEAPONS[s.wpn].cd; }
+  stepShots(s);
+  if (s.phase === 'boss') stepBoss(s);
+  if (s.count > s.peak) s.peak = s.count;
+  return s;
+}
+
+/** 結算：過關拿全部靈玉＋剩餘分身獎勵，失敗只留一半 */
+export function settle(s) {
+  const win = s.phase === 'win';
+  const bonus = win ? Math.round(Math.min(s.count, 600) * 0.3 * s.jadeMul) : 0;
+  const jade = win ? s.jade + bonus : Math.floor(s.jade / 2);
+  const stars = !win ? 0 : s.count >= s.par * 0.5 ? 3 : s.count >= s.par * 0.2 ? 2 : 1;
+  return { win, jade, bonus, stars, count: s.count, kills: s.kills, time: s.t };
+}
+
+// ---------- 機器人（測試、平衡模擬、自動試玩） ----------
+export function botTarget(s) {
+  const R = squadR(s.count);
+  if (s.phase === 'boss') {
+    const B = s.boss;
+    if (B.tele) {
+      const safe = [0, 1, 2].filter(i => !B.tele.lanes.includes(i));
+      if (safe.length) return laneX(safe.reduce((a, b) => (Math.abs(laneX(b) - B.x) < Math.abs(laneX(a) - B.x) ? b : a)));
+    }
+    return B.x;
+  }
+  let gate = null, foe = null, rock = null, jade = null, urn = null;
+  for (let i = s.head; i < s.ents.length; i++) {
+    const e = s.ents[i], d = e.z - s.z;
+    if (d < -0.5) continue;
+    if (d > 26) break;
+    if (e.k === 'gate' && !e.used && !gate) gate = e;
+    else if (e.k === 'foe' && !e.dead && !foe) foe = e;
+    else if (e.k === 'urn' && !e.dead && !urn) urn = e;
+    else if (e.k === 'rock' && !e.hit && d < 9 && (!rock || Math.abs(e.x - s.x) < Math.abs(rock.x - s.x)) && (!rock || e.z === rock.z)) rock = e;
+    else if (e.k === 'jade' && !e.got && !jade) jade = e;
+  }
+  if (rock) {
+    const blocked = s.ents.filter(e => e.k === 'rock' && e.z === rock.z).map(e => laneOf(e.x));
+    const free = [0, 1, 2].filter(i => !blocked.includes(i));
+    if (free.length) return laneX(free.reduce((a, b) => (Math.abs(laneX(b) - s.x) < Math.abs(laneX(a) - s.x) ? b : a)));
+  }
+  const first = [gate, foe, urn, jade].filter(Boolean).sort((a, b) => a.z - b.z)[0];
+  if (gate && (first === gate || gate.z - s.z < 7)) {
+    let best = null, bv = -1;
+    for (const g of gate.gates) {
+      const res = gateResult(s.count, s.wlv, g);
+      let v = res.count * (1 + 0.4 * (res.wlv - 1)) / (1 + 0.4 * (s.wlv - 1));
+      if (g.op === 'wpn' && !res.repel) v = s.count * (g.val === s.wpn ? 1 : 1.02);
+      if (v > bv) { bv = v; best = g; }
+    }
+    return (best.x0 + best.x1) / 2;
+  }
+  if (first === foe) {
+    // 快撞上還打不完、旁邊又有空位就閃
+    const d = foe.z - s.z;
+    if (d < 5 && foe.hp > foe.hpMax * 0.3) {
+      const pack = s.ents.filter(e => e.k === 'foe' && !e.dead && Math.abs(e.z - foe.z) < 2);
+      for (const x of [s.x, -2.4, 2.4, 0, -1.2, 1.2]) if (pack.every(e => Math.abs(e.x - x) > e.r + R + 0.1)) return x;
+    }
+    return foe.x;
+  }
+  if (first) return first.x;
+  return s.x;
+}
+
+/** 整局跑完（policy 預設是機器人）；回傳結算 */
+export function simulate(level, opt = {}, policy = botTarget) {
+  const s = createRun(level, opt);
+  let guard = 60 * 600;
+  while (s.phase !== 'win' && s.phase !== 'lose' && guard-- > 0) { step(s, policy(s)); s.events.length = 0; }
+  return { ...settle(s), state: s };
+}
