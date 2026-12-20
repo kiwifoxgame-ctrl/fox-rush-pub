@@ -40,6 +40,16 @@ export const NEWS = [
       ja: ['クリスマス祭の期間中（12/26 まで）、道中の異獣と各ステージのボスもサンタ帽をかぶります。', 'リザルト画面がお祭り仕様に：朱と金の枠と「福」の提灯 2 つ。', '失敗時のリザルトに「拾った霊玉と、失敗時は半分だけ獲得」と表示するようにしました。', '設定に「ご意見」を追加。不具合や要望を直接送れます。', 'ステージの描画を WebGL にして、スマホでより滑らかになりました。', 'Web 版のいくつかの問題を修正しました。'],
     },
   },
+  {
+    id: 5, date: '2026-12-21',
+    title: { 'zh-Hant': '武器覺醒＋聖誕福燈', 'zh-Hans': '武器觉醒＋圣诞福灯', en: 'Weapon Awakening + Yule lanterns', ja: '武器覚醒＋クリスマスの福灯' },
+    body: {
+      'zh-Hant': ['武器升到最高級（6 級）會「覺醒」：傷害再 +15%、多貫穿一隻，子彈變大發金光。', '聖誕祭期間（到 12/26），每關路上多三盞會飄的福燈，射破就掉靈玉（不擋路、不扣分身）。'],
+      'zh-Hans': ['武器升到最高级（6 级）会「觉醒」：伤害再 +15%、多贯穿一只，子弹变大发金光。', '圣诞祭期间（到 12/26），每关路上多三盏会飘的福灯，射破就掉灵玉（不挡路、不扣分身）。'],
+      en: ['Max out a weapon (Lv.6) to Awaken it: +15% damage, pierces one more target, and bigger golden shots.', 'During the Yule Fest (until Dec 26), three floating lucky lanterns appear in every stage — shoot them for jade (they never block you or cost foxes).'],
+      ja: ['武器を最大レベル（Lv.6）にすると「覚醒」：ダメージさらに +15%、貫通 +1、弾が大きく金色に輝きます。', 'クリスマス祭の期間中（12/26 まで）、各ステージに浮かぶ福灯が 3 つ登場。撃ち破ると霊玉がもらえます（道をふさがず、分身も減りません）。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

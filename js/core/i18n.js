@@ -82,6 +82,9 @@ export const DICT = {
   repel: ['數量不夠！', '数量不够！', 'Not enough!', '数が足りない！'],
   bossWarn: ['首領來襲', '首领来袭', 'BOSS', 'ボス出現'],
   shield: ['護盾擋下！', '护盾挡下！', 'Shield!', 'シールド！'],
+  awaken: ['{w} 覺醒！', '{w} 觉醒！', '{w} Awakened!', '{w} 覚醒！'],
+  awakenTag: ['覺醒', '觉醒', 'MAX★', '覚醒'],
+  lampJade: ['福燈 靈玉 +{n}', '福灯 灵玉 +{n}', 'Lantern +{n} jade', '福灯 霊玉 +{n}'],
   hint: ['左右拖曳（或 ← →）選門', '左右拖动（或 ← →）选门', 'Drag left / right (or ← →) to pick a gate', '左右にドラッグ（← →）で門を選ぶ'],
   hintBoss: ['避開紅色區域！', '避开红色区域！', 'Avoid the red zones!', '赤いエリアを避けろ！'],
 

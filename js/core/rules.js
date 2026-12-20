@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 2;
+export const SIM_VER = 3;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -22,6 +22,10 @@ export const WEAPONS = {
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 export const MAX_WLV = 6;
+// 武器覺醒：升到 MAX_WLV 時，傷害再 ×AWAKEN.dmg、貫穿 +AWAKEN.pierce、子彈變大發金光（第 5 輪）
+export const AWAKEN = { dmg: 1.15, pierce: 1 };
+// 聖誕祭福燈：活動期間每關三盞浮在路上，射破掉靈玉（不擋路、不扣分身；只給靈玉，不影響輸贏）
+export const LAMP = { segs: [1, 4, 7], hp: 0.35 };
 
 export const HEROES = [
   { id: 'chili',     weapon: 'fire',    fox: 'fox_fire_0',    price: 0,    color: '#ff7a45' },
@@ -104,7 +108,7 @@ const expStart = level => 5 + Math.min(level - 1, 40) * 0.6;
 const hardness = level => 1 + Math.min(level - 1, 40) * 0.028;
 const wMul = wlv => 1 + 0.4 * (wlv - 1);
 
-export function genLevel(level) {
+export function genLevel(level, opt = {}) {
   const r = rng32(level * 7919 + 13);
   const pick = arr => arr[Math.floor(r() * arr.length)];
   const rr = (a, b) => a + r() * (b - a);
@@ -189,7 +193,9 @@ export function genLevel(level) {
   }
 
   let z = 30;
+  const lamps = [];
   for (let i = 0; i < segs; i++, z += SEG) {
+    if (opt.xmas && LAMP.segs.includes(i)) lamps.push({ z: z + SEG / 2, est, estW });
     const m = i % 6;
     if (i === 0) gateRow(z, 'easy');
     else if (level === 1) { m % 2 ? foeRow(z) : gateRow(z, i < 5 ? 'easy' : 'tricky'); }
@@ -198,6 +204,12 @@ export function genLevel(level) {
     else if (m === 3) (r() < 0.5 ? rockRow : urnRow)(z);
     else if (m === 5) gateRow(z, level >= 2 && r() < 0.55 ? 'thr' : 'weapon');
     else gateRow(z, r() < 0.2 && level > 2 ? 'bad' : r() < 0.5 ? 'weapon' : 'easy');
+  }
+  // 福燈另外用一條亂數，不影響原本關卡的排法
+  const rl = rng32(level * 104729 + 7);
+  for (const L of lamps) {
+    const hp = Math.max(4, Math.pow(L.est, 0.85) * 3.33 * wMul(L.estW) * LAMP.hp);
+    ents.push({ k: 'lamp', z: L.z, x: -2 + Math.floor(rl() * 3) * 2, hp, hpMax: hp, r: 0.6, v: 6 + level, dead: false });
   }
   const length = z + 10;
   const bossHp = Math.pow(est, 0.85) * 3.33 * wMul(estW) * H * (7 + Math.min(level, 40) * 0.2);
@@ -211,11 +223,11 @@ export function createRun(level, opt = {}) {
   const up = opt.up || {};
   let start = 5 + (up.start || 0);
   if (hero.id === 'chili') start += 2;
-  const lv = genLevel(level);
+  const lv = genLevel(level, { xmas: !!opt.xmas });
   return {
     level, theme: lv.theme, hero: hero.id, length: lv.length, par: lv.est,
     t: 0, z: 0, x: 0, count: start, peak: start,
-    wpn: hero.weapon, wlv: hero.id === 'xinglan' ? 2 : 1, cd: 0.4,
+    wpn: hero.weapon, wlv: hero.id === 'xinglan' ? 2 : 1, cd: 0.4, lamps: 0,
     powMul: 1 + 0.06 * (up.power || 0), jadeMul: (1 + 0.08 * (up.jade || 0)) * (hero.id === 'yuxian' ? 1.2 : 1),
     guard: hero.id === 'shuanghua' ? 0.75 : 1,
     bossMul: hero.id === 'jinyao' ? 1.25 : 1,          // 對首領的傷害
@@ -241,6 +253,11 @@ function lose(s, n, why, x, z) {
   if (s.count <= 0) { s.phase = 'lose'; s.events.push({ e: 'lose' }); }
 }
 
+/** 子彈打得到的東西：異獸、寶甕、福燈 */
+const target = e => (e.k === 'foe' || e.k === 'urn' || e.k === 'lamp') && !e.dead;
+/** 武器覺醒了沒（到最高等級） */
+export const awakened = wlv => wlv >= MAX_WLV;
+
 function damage(s, e, dmg, isBoss) {
   if (isBoss) {
     if (s.boss.hp <= 0) return;
@@ -256,7 +273,11 @@ function damage(s, e, dmg, isBoss) {
   e.hp -= dmg;
   if (e.hp > 0) return;
   e.dead = true;
-  if (e.k === 'foe') {
+  if (e.k === 'lamp') {
+    const j = Math.max(1, Math.round(e.v * s.jadeMul));
+    s.jade += j; s.lamps++;
+    s.events.push({ e: 'lamp', x: e.x, z: e.z, jade: j });
+  } else if (e.k === 'foe') {
     s.kills++;
     const j = Math.max(1, Math.round(e.pow * 0.25 * s.jadeMul));
     s.jade += j;
@@ -270,13 +291,14 @@ function damage(s, e, dmg, isBoss) {
 function fire(s) {
   const W = WEAPONS[s.wpn];
   const n = Math.max(1, Math.min(8, Math.ceil(Math.sqrt(s.count))));
-  const total = W.dmg * wMul(s.wlv) * s.powMul * Math.pow(s.count, 0.85);
+  const aw = awakened(s.wlv);
+  const total = W.dmg * wMul(s.wlv) * (aw ? AWAKEN.dmg : 1) * s.powMul * Math.pow(s.count, 0.85);
   const R = squadR(s.count);
   s.volley++;
   for (let i = 0; i < n; i++) {
     const f = n === 1 ? 0 : i / (n - 1) * 2 - 1;
     const b = { x: s.x + f * R * 0.8, z: s.z + 0.6, vx: f * W.fan * W.spd, spd: W.spd,
-      dmg: total / n, pierce: W.pierce, aoe: W.aoe, z0: s.z, w: s.wpn, hitIds: null };
+      dmg: total / n, pierce: W.pierce + (aw ? AWAKEN.pierce : 0), aoe: W.aoe, z0: s.z, w: s.wpn, aw, hitIds: null };
     if (W.wave) { b.x0 = b.x; b.ph = (s.volley % 2 ? 0 : Math.PI) + i * 0.9; }
     s.shots.push(b);
   }
@@ -295,7 +317,7 @@ function stepShots(s) {
       if (s.phase === 'boss') tx = B.x;
       else for (let i = s.head; i < s.ents.length && s.ents[i].z < b.z + 16; i++) {
         const e = s.ents[i];
-        if ((e.k === 'foe' || e.k === 'urn') && !e.dead && e.z > b.z - 0.3 && (tx === null || Math.abs(e.x - b.x) < Math.abs(tx - b.x))) tx = e.x;
+        if (target(e) && e.z > b.z - 0.3 && (tx === null || Math.abs(e.x - b.x) < Math.abs(tx - b.x))) tx = e.x;
       }
       if (tx !== null) { const d = tx - b.x, m = W.home * DT; b.x += Math.abs(d) <= m ? d : Math.sign(d) * m; }
     }
@@ -303,13 +325,13 @@ function stepShots(s) {
     for (let i = s.head; alive && i < s.ents.length; i++) {
       const e = s.ents[i];
       if (e.z > b.z + 1) break;
-      if ((e.k !== 'foe' && e.k !== 'urn') || e.dead) continue;
+      if (!target(e)) continue;
       if (Math.abs(e.z - b.z) > 0.7 || Math.abs(e.x - b.x) > e.r + 0.15 + wide) continue;
       if (b.hitIds && b.hitIds.includes(e)) continue;
       if (b.aoe) {
         for (let j = s.head; j < s.ents.length && s.ents[j].z < b.z + b.aoe + 1; j++) {
           const o = s.ents[j];
-          if ((o.k === 'foe' || o.k === 'urn') && !o.dead && Math.hypot(o.x - e.x, o.z - e.z) <= b.aoe) damage(s, o, b.dmg);
+          if (target(o) && Math.hypot(o.x - e.x, o.z - e.z) <= b.aoe) damage(s, o, b.dmg);
         }
         s.events.push({ e: 'boom', x: e.x, z: e.z });
       } else {
@@ -319,7 +341,7 @@ function stepShots(s) {
           let o = null, od = 3.4;
           for (let j = s.head; j < s.ents.length && s.ents[j].z < e.z + 3.5; j++) {
             const c = s.ents[j];
-            if (c === e || (c.k !== 'foe' && c.k !== 'urn') || c.dead) continue;
+            if (c === e || !target(c)) continue;
             const d = Math.hypot(c.x - e.x, c.z - e.z);
             if (d < od) { od = d; o = c; }
           }
@@ -393,6 +415,7 @@ export function step(s, targetX) {
         if (res.repel) lose(s, before - res.count, 'repel');
         else {
           if (g.op === 'wpn') s.wpn = g.val;
+          if (awakened(res.wlv) && !awakened(s.wlv)) s.events.push({ e: 'awaken', w: s.wpn, x: s.x, z: s.z });
           s.wlv = res.wlv;
           if (res.count < before) lose(s, before - res.count, 'gate'); else s.count = res.count;
         }

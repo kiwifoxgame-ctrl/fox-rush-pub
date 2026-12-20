@@ -231,6 +231,16 @@ export class View {
       else if (e.e === 'boom') this.fx.push({ k: 'ring', x: e.x, y: 0.2, z: e.z, life: 0.35, t0: 0.35, size: 3.4 });
       else if (e.e === 'hit') { if (Math.random() < 0.5) this.puff(e.x, 0.9, e.z, 'spark', 0.25); if (e.boss) sfx('sfx_hit'); }
       else if (e.e === 'urn') { this.fx.push({ k: 'burst', x: e.x, y: 0.7, z: e.z, life: 0.3, t0: 0.3, size: 2.4 }); sfx('sfx_bloom'); }
+      else if (e.e === 'lamp') {   // 聖誕福燈破了：金光＋靈玉
+        this.fx.push({ k: 'burst', x: e.x, y: 1.9, z: e.z, life: 0.45, t0: 0.45, size: 2.6 });
+        for (let i = 0; i < 8; i++) this.puff(e.x + (Math.random() - 0.5) * 1.2, 1.9, e.z, i % 2 ? 'jade' : 'spark', 0.7);
+        this.floats.push({ str: t('lampJade', { n: e.jade }), col: '#ffd24a', x: e.x, y: 3, z: e.z, life: 1.1, big: 1 }); sfx('sfx_coin'); sfx('sfx_bloom');
+      } else if (e.e === 'awaken') {   // 武器覺醒
+        this.floats.push({ str: t('awaken', { w: t('w_' + e.w) }), col: '#ffd24a', x: 0, y: 3.4, z: e.z + 6, life: 1.8, big: 1 });
+        this.fx.push({ k: 'ring', x: e.x, y: 0.9, z: e.z, life: 0.6, t0: 0.6, size: 6 }, { k: 'burst', x: e.x, y: 1.2, z: e.z, life: 0.5, t0: 0.5, size: 4 });
+        for (let i = 0; i < 14; i++) this.puff(e.x + (Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 2, e.z, 'spark', 0.8);
+        sfx('sfx_clear');
+      }
       else if (e.e === 'shield') {
         this.floats.push({ str: t('shield'), col: '#9fe8ff', x: s.x, y: 3.2, z: s.z, life: 1.1, big: 1 });
         this.fx.push({ k: 'ring', x: s.x, y: 0.9, z: s.z, life: 0.45, t0: 0.45, size: 5 }); sfx('sfx_freeze');
@@ -276,6 +286,7 @@ export class View {
       else if (e.k === 'rock') this.unitItem(e, 3, 1.7, shadows);
       else if (e.k === 'urn') { if (!e.dead) this.unitItem(e, 4, 1.3, shadows); }
       else if (e.k === 'jade') { if (!e.got) this.item(e.z, 5, e); }
+      else if (e.k === 'lamp') { if (!e.dead) this.unitItem(e, 11, 0.9, shadows); }
     }
     if (s.phase !== 'win') { const p = this.proj(s.boss.x, 0, s.boss.z); if (p) { shadows.push(p[0], p[1] + p[2] * 0.2, p[2] * 1.4, 0); this.item(s.boss.z, 6, null); } }
     this.squad(s, dt, shadows);
@@ -330,6 +341,17 @@ export class View {
       }
       case 8: this.spr(it.b, it.x, it.y, it.s); if (this.xmas) this.xspr('hat', it.x + it.s * 0.034, it.y - it.s * 0.7, it.s * 0.354, 0.12); break;
       case 9: this.shot(it.e, 'normal'); break;
+      case 11: {   // 聖誕福燈：浮在半空、輕輕晃，底下金光；頭上是血條與靈玉數
+        const e = it.e, k = it.s, bob = Math.sin(this.time * 2.4 + e.z) * 0.12;
+        const p = this.proj(e.x, 1.15 + bob, e.z); if (!p) break;
+        this.spr('fx_burst', p[0], p[1] - k * 1.05, k * 2.6, 1, 0, 0.35 + 0.1 * Math.sin(this.time * 5 + e.z), 'add');
+        this.xspr('lan', p[0], p[1], k * 2, Math.sin(this.time * 1.7 + e.z) * 0.08);
+        if (k < 6) break;
+        this.bar(p[0], p[1], k, 2.15, e.hp / e.hpMax, 0xffd24a);
+        this.spr('jade', p[0] - k * 0.32, p[1] - k * 2.5, k * 0.42, 1);
+        this.text('+' + e.v, p[0] + k * 0.18, p[1] - k * 2.5, k * 0.5, '#ffd24a', 'rgba(40,20,10,.85)');
+        break;
+      }
       case 10: { const f = it.e, p = this.proj(f.x, f.y, f.z); if (p) this.spr(f.spr, p[0], p[1], p[2] * f.size, 1, 0, Math.min(1, f.life / f.t0 * 2)); break; }
     }
   }
@@ -591,7 +613,8 @@ export class View {
 
   shot(b, blend) {
     const p = this.proj(b.x, 0.9, b.z); if (!p) return;
-    const h = p[2] * (b.w === 'thunder' ? 1.5 : SHOT_ROT[b.w] ? 0.34 : b.w === 'quake' ? 1.1 : b.w === 'petal' ? 0.5 : 0.75);
+    const h = p[2] * (b.w === 'thunder' ? 1.5 : SHOT_ROT[b.w] ? 0.34 : b.w === 'quake' ? 1.1 : b.w === 'petal' ? 0.5 : 0.75) * (b.aw ? 1.3 : 1);   // 覺醒：子彈大三成、底下一圈金光
+    if (b.aw) { const gt = this.tex.aglow || (this.tex.aglow = Texture.from(mkCanvas(64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,236,150,.85)'); r.addColorStop(0.45, 'rgba(255,190,60,.35)'); r.addColorStop(1, 'rgba(255,160,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }))), gh = p[2] * (b.w === 'quake' ? 1.4 : 0.9); this.sp(gt, p[0], p[1], gh, gh, 0.7, 0, 'add'); }
     if (b.w === 'quake') { for (let j = -1; j <= 1; j++) { const q = this.proj(b.x + j * 0.8, 0, b.z + Math.abs(j) * 0.24); if (q) this.spr('rock', q[0], q[1], q[2] * (j ? 0.7 : 1)); } }
     else this.spr(SHOT_SPR[b.w], p[0], p[1], h, 1, SHOT_ROT[b.w] ? -Math.PI / 2 + Math.atan2(b.vx, b.spd) : b.w === 'petal' ? this.time * 9 + b.x0 : 0, 1, blend);
   }

@@ -1,5 +1,5 @@
 // 主流程：主畫面 ↔ 一局 ↔ 結算，面板（角色／強化／設定／公告）。規則都在 core/rules.js。
-import { createRun, step, settle, botTarget, DT, ROAD, HEROES, heroOf, UPGRADES, upCost, themeOf, WEAPONS, BOSS_DIST } from './core/rules.js';
+import { createRun, step, settle, botTarget, DT, ROAD, HEROES, heroOf, UPGRADES, upCost, themeOf, WEAPONS, BOSS_DIST, MAX_WLV } from './core/rules.js';
 import { t, setLang, getLang, detectLang, LANGS, LANG_NAMES, pickLang } from './core/i18n.js';
 import { NEWS, latestNewsId, unseenNews } from './core/news.js';
 import { load, persist, buyUpgrade, buyHero, applyResult } from './core/save.js';
@@ -395,7 +395,7 @@ $('btnPause').onclick = () => { if (mode === 'run' && !paused) showPause(); };
 async function startRun(level) {
   if (trialOn() && trialBlocks(save, level)) { if (mode === 'run') { mode = 'home'; run = null; $('hud').classList.add('hidden'); $('home').classList.remove('hidden'); refreshHome(); } showTrialEnd(); return; }
   closeModal(); $('loading').classList.remove('hidden', 'boot'); $('loadingText').textContent = t('loading');
-  const s = createRun(level, { hero: save.hero, up: save.up });
+  const s = createRun(level, { hero: save.hero, up: save.up, xmas: XMAS_ON });   // 聖誕祭期間路上多三盞福燈
   const extra = startBonus(save) + adStartBonus;   // 新手禮包永久 +5、看廣告換的這一局 +10
   if (extra) { s.count += extra; s.peak = s.count; }
   adStartBonus = 0;
@@ -412,7 +412,7 @@ async function startRun(level) {
 let hudKey = '';
 function hud() {
   const k = run.jade + '|' + run.wpn + run.wlv + '|' + getLang();
-  if (k !== hudKey) { hudKey = k; $('hudJade').textContent = run.jade; $('hudWpn').textContent = `${t('w_' + run.wpn)} ${t('lv', { n: run.wlv })}`; }
+  if (k !== hudKey) { hudKey = k; $('hudJade').textContent = run.jade; $('hudWpn').textContent = `${t('w_' + run.wpn)} ${run.wlv >= MAX_WLV ? t('awakenTag') : t('lv', { n: run.wlv })}`; }
   $('hudProg').style.width = Math.min(100, run.z / (run.length - 12) * 100).toFixed(1) + '%';
 }
 function banner(msg) { const b = $('banner'); b.textContent = msg; b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }
