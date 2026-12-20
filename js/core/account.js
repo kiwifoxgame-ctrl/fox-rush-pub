@@ -18,7 +18,7 @@ export const mailLang = l => ({ 'zh-Hant': 'zh', 'zh-Hans': 'zh-CN', en: 'en', j
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const LOCAL_ONLY = ['lang', 'musicVol', 'soundVol'];   // 每台裝置各自的設定，不跟著帳號走
 
-// slot：網頁試玩 'web' 與 APP 正式版 'app' 的雲端存檔分開放（同一個信箱帳號兩邊進度不互通，使用者 2026-12-20 的規定）
+// slot：網頁試玩 'web' 與 APP 正式版 'app' 的雲端存檔分開放（同一個信箱帳號兩邊進度不互通）
 export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a), lang = () => 'zh-Hant', slot = 'web' }) {
   const get = k => { try { return JSON.parse(store.getItem(k)); } catch { return null; } };
   const set = (k, v) => { try { store.setItem(k, JSON.stringify(v)); } catch { /* 存不了就算了 */ } };
@@ -35,6 +35,8 @@ export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a
     st: get(ACCT_KEY) || {}, status: '', lastSync: 0, lastError: '', busy: null, again: false, timer: 0, onChange: null,
     get email() { return this.st.email || ''; },
     get signedIn() { return !!(this.st.token && this.st.email); },
+    /** 試玩白名單帳號（伺服器 TRIAL_FULL）：網頁試玩不受關卡上限 */
+    get full() { return this.signedIn && !!this.st.full; },
     keep() { set(ACCT_KEY, this.st); },
     async available() { try { const r = await call('GET', '/acct/ping'); return r.status === 200 && !!r.body?.mail; } catch { return false; } },
     /** 存檔有變：幾秒後備份 */
@@ -50,6 +52,7 @@ export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a
           try { changed = await this.once() || changed; this.status = 'ok'; this.lastSync = Date.now(); }
           catch (e) { this.status = e.message === 'offline' ? 'offline' : e.message === 'signed_out' ? '' : 'error'; this.lastError = e.message; }
         } while (this.again && this.signedIn);
+        if (this.perksChanged) { this.perksChanged = false; changed = true; }
         this.busy = null; if (changed) this.onChange?.();
         return changed;
       })();
@@ -60,6 +63,8 @@ export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a
         const r = await call('GET', '/acct/save?slot=' + slot, undefined, this.st.token);
         if (r.status === 401) { this.st = {}; this.keep(); throw new Error('signed_out'); }   // 在別處改了密碼：這台登出，存檔留著
         const srv = ok(r), mine = normalize(get(SAVE_KEY));
+        const full = !!srv.perks?.full;   // 試玩白名單：伺服器說這個信箱解鎖全部內容
+        if (!!this.st.full !== full) { this.st.full = full; this.keep(); this.perksChanged = true; }
         const all = mergeSaves(mine, srv.data ? normalize(srv.data) : null);
         for (const k of LOCAL_ONLY) all[k] = mine[k];
         const changed = !same(all, mine);

@@ -45,7 +45,7 @@ export const upCost = (id, lv) => Math.round(UPGRADES[id].base * Math.pow(UPGRAD
 export const THEMES = ['meadow', 'forest', 'snow', 'volcano', 'sea', 'moon', 'desert', 'swamp', 'kunlun', 'sky', 'nether', 'origin'];
 export const themeOf = level => THEMES[Math.floor((level - 1) / 3) % THEMES.length];
 
-const FOES = {
+export const FOES = {
   meadow:  ['e_rat', 'e_toad', 'e_toadling', 'e_sprite'],
   forest:  ['e_wolf', 'e_bat', 'e_guanguan', 'e_mukui'],
   snow:    ['e_tiangou', 'e_ghost', 'e_golem', 'e_qinyuan'],
@@ -59,7 +59,7 @@ const FOES = {
   nether:  ['e_wuwei', 'e_tubo', 'e_ghost', 'e_shade'],
   origin:  ['e_taichu', 'e_shiling', 'e_wangxi', 'e_wisp'],
 };
-const BOSSES = ['e_fengxi', 'e_luwu', 'e_taowu', 'e_bifang', 'e_xiangliu', 'e_hundun',
+export const BOSSES = ['e_fengxi', 'e_luwu', 'e_taowu', 'e_bifang', 'e_xiangliu', 'e_hundun',
   'e_qiongqi', 'e_taotie', 'e_jiuying', 'e_zhulong', 'e_jiufeng', 'e_kui',
   'e_dafeng', 'e_gonggong', 'e_jin', 'e_jinwu', 'e_kunpeng', 'e_siying', 'e_xiushe', 'e_zaochi'];
 export const bossSprite = level => BOSSES[(level - 1) % BOSSES.length];
@@ -436,7 +436,7 @@ export function settle(s) {
   const bonus = win ? Math.round(Math.min(s.count, 600) * 0.3 * s.jadeMul) : 0;
   const jade = win ? s.jade + bonus : Math.floor(s.jade / 2);
   const stars = !win ? 0 : s.count >= s.par * 0.5 ? 3 : s.count >= s.par * 0.2 ? 2 : 1;
-  return { win, jade, bonus, stars, count: s.count, kills: s.kills, time: s.t };
+  return { win, jade, picked: s.jade, bonus, stars, count: s.count, kills: s.kills, time: s.t };   // picked = 這局撿到的（失敗只帶回一半）
 }
 
 // ---------- 機器人（測試、平衡模擬、自動試玩） ----------

@@ -4,7 +4,7 @@
 import { ROAD, squadR, heroOf, isGoodOp, laneOf } from '../core/rules.js';
 import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
-import { lantern, tree, gift, hat } from './xmas.js';
+import { lantern, tree, gift, hat, hatPlace } from './xmas.js';
 
 const PAL = {
   meadow:  { sky: ['#6fbdf5', '#dff4ff'], haze: '#d9f0dc', road: '#e9d8a8', orb: '#fff7c9', hill: '#7fb98a' },
@@ -89,6 +89,8 @@ export class View {
     this.pool = []; this.order = []; this.nItems = 0; this.sh = []; this.nsh = 0; this.add = []; this.nadd = 0;
     this.pr = []; for (let i = 0; i < 32; i++) this.pr.push([0, 0, 0]); this.pi = 0;
     this.m = new DOMMatrix();
+    // 診斷用開關（實機比較；main.js 的 FPS 模式點一下切換）：floorBuf 地面半解析度緩衝、dynText 文字進動態圖集
+    this.opt = { floorBuf: true, dynText: true }; this.mpat = null;
     // 畫質：像素預算（手機較低）；掉幀時 degrade() 再往下調，並記在本機下次沿用
     const mobile = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     const saved = +(localStorage.getItem('fr_px') || 0);
@@ -107,6 +109,11 @@ export class View {
     if (name === 'glow') return this.dyn.get('x_glow', 64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,170,80,.9)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
     return this.dyn.get('x_' + name + (flip ? 'f' : ''), c.width, c.height, g => { if (flip) { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(c, 0, 0); });
   }
+  /** 聖誕祭：異獸與首領頭上的紅帽（位置逐隻對位，見 xmas.js 的 HAT_FIT） */
+  xhat(name, x, yb, h) {
+    const f = ATLAS[name]; if (!f) return;
+    const p = hatPlace(name, x, yb, h, f[2] / f[3]); if (p) this.blit(this.dyn.c, this.xr('hat'), p[0], p[1], p[2], 0, p[3]);
+  }
   async load(theme) {
     this.atlas = await loadImage('img/atlas.webp');
     if (theme && theme !== this.theme) {
@@ -114,7 +121,7 @@ export class View {
       const c = document.createElement('canvas'); c.width = c.height = 512;
       c.getContext('2d').drawImage(g, 0, 0, 512, 512);
       this.ground = c; this.plant = p; this.theme = theme;
-      this.fpat = this.fg.createPattern(c, 'repeat');
+      this.fpat = this.fg.createPattern(c, 'repeat'); this.mpat = this.g.createPattern(c, 'repeat');
     }
   }
   resize() {
@@ -132,7 +139,7 @@ export class View {
     this.y0 = Math.ceil(this.yh + CAM_H * this.F / FAR);
     const fw = Math.ceil((this.W + 40) / this.fs), fh = Math.max(1, Math.ceil((this.H - this.y0) / this.fs));
     if (this.fb.width !== fw || this.fb.height !== fh) { this.fb.width = fw; this.fb.height = fh; }
-    if (this.ground) this.fpat = this.fg.createPattern(this.ground, 'repeat');
+    if (this.ground) { this.fpat = this.fg.createPattern(this.ground, 'repeat'); this.mpat = this.g.createPattern(this.ground, 'repeat'); }
     this.gc = {}; this.dyn.clear();
   }
   /** 掉幀時降一級畫質（解析度、地面緩衝、天氣粒子）；已經最低回傳 false */
@@ -195,6 +202,11 @@ export class View {
   /** 描邊文字：依字級分檔快取進動態圖集，之後每格只是一次 drawImage */
   text(str, x, y, size, fill, stroke = 'rgba(40,20,10,.85)') {
     if (size < 4) return;
+    if (!this.opt.dynText) {   // 直接畫（舊做法）：遊戲中不寫動態圖集
+      const g = this.g; g.font = `900 ${Math.max(6, size) | 0}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (stroke) { g.lineJoin = 'round'; g.lineWidth = Math.max(2, size * 0.2); g.strokeStyle = stroke; g.strokeText(str, x, y); }
+      g.fillStyle = fill; g.fillText(str, x, y); return;
+    }
     const b = Math.round(Math.log(size) / TXT_STEP), ref = Math.min(150, Math.exp(b * TXT_STEP)), pad = Math.ceil(ref * 0.16) + 2;
     const key = str + '|' + b + '|' + fill + '|' + (stroke || '');
     const font = `900 ${ref | 0}px ${FONT}`;
@@ -332,6 +344,7 @@ export class View {
         const e = it.e, k = it.s;
         if (it.k === 4 && this.xmas) this.blit(this.dyn.c, this.xr('gift' + Math.floor(hash(e.z) * 3)), it.x, it.y, k * 1.25, 0, 0);   // 聖誕祭：寶甕換成禮物盒
         else this.spr(it.k === 3 ? 'rock' : it.k === 4 ? 'urn' : e.sprite, it.x, it.y, k * it.a);
+        if (it.k === 2 && this.xmas && k > 4) this.xhat(e.sprite, it.x, it.y, k * it.a);
         if (it.k === 3 || k < 6) break;
         if (it.k === 2) { this.bar(it.x, it.y, k, 1.6, e.hp / e.hpMax, '#ff5466'); this.text('−' + Math.ceil(e.pow * e.hp / e.hpMax), it.x, it.y - k * 1.95, k * 0.5, '#ffe3e6', 'rgba(140,10,30,.9)'); }
         else { this.bar(it.x, it.y, k, 1.5, e.hp / e.hpMax, '#ffd24a'); this.text('+' + e.gift, it.x, it.y - k * 1.85, k * 0.5, '#e9ffe4', 'rgba(20,110,40,.9)'); }
@@ -418,7 +431,15 @@ export class View {
   floor(s, P) {
     const g = this.g, W = this.W, H = this.H, yh = this.yh, us = 512 / 10, y0 = this.y0, fs = this.fs;
     g.fillStyle = P.haze; g.fillRect(-20, yh, W + 40, y0 - yh + 2);
-    if (this.fpat) {
+    if (this.mpat && !this.opt.floorBuf) {   // 不用緩衝：直接在主畫布逐條畫（條帶一樣依距離加寬）
+      const m = this.m; g.fillStyle = this.mpat;
+      for (let y = y0, st; y < H + 12; y += st) {
+        st = Math.max(2, Math.round((y - yh) * 0.025));
+        const k = (y - yh) / CAM_H, z = s.z + this.F / k - D0, sc = k / us;
+        m.a = sc; m.d = -sc; m.e = W / 2 - this.camX * k; m.f = y + z * us * sc;
+        this.mpat.setTransform(m); g.fillRect(-20, y, W + 40, st);
+      }
+    } else if (this.fpat) {
       const fg = this.fg, fw = this.fb.width, fh = this.fb.height, m = this.m;
       fg.fillStyle = this.fpat;
       // 條帶高度跟離地平線的距離成正比（近處透視變化慢），誤差約 2.5%；座標都是緩衝的像素
@@ -569,6 +590,7 @@ export class View {
     const p = this.proj(B.x, 0, B.z); if (!p) return;
     const a = B.tele ? 1 + 0.06 * Math.sin(this.time * 30) : 1;
     this.spr(B.sprite, p[0], p[1] - p[2] * (0.25 + bob), p[2] * 4.6 * a);
+    if (this.xmas) this.xhat(B.sprite, p[0], p[1] - p[2] * (0.25 + bob), p[2] * 4.6 * a);
   }
   telegraph(s) {
     const g = this.g, B = s.boss, lanes = B.tele ? B.tele.lanes : this.strike ? this.strike.lanes : null;
@@ -670,3 +692,5 @@ export class View {
 }
 const byFar = (a, b) => b.z - a.z;
 export { laneOf };
+// WebGL 版（render_gl.js）共用的設定
+export { PAL, AMB, XSNOW, GATE_COL, SHOT_SPR, SHOT_ROT, SHOT_SFX, FONT, MAX_SHOWN, CAM_H, D0, FAR, hash };

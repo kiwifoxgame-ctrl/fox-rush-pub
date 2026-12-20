@@ -1,5 +1,4 @@
 // 儲值商品、廣告獎勵、網頁試玩上限：純函式（Node 測得到，伺服器 server.js 也 import 這份商品表）。
-// 價格是使用者 2026-12-20 同意的（docs: C:\ClaudeWorkSpace\documents\monetization-plan.html），改價或加商品要先問使用者。
 // Google Play Console 的商品 ID 要和這裡的 id 一字不差；nc = 非消耗型（買一次永久有效）。
 
 export const PRODUCTS = [
@@ -60,7 +59,7 @@ export const wantsInterstitial = (s, level, win, lastAt, now) =>
 
 // ---------- 網頁試玩 ----------
 // 網頁版是試玩、APP 是正式版，進度不互通。試玩上限第一次生效時，每份存檔各記一次 trialCap，之後固定不變：
-// 老玩家已經超過預定上限的，上限調到「目前進度＋1」，不會突然被卡住（使用者 2026-12-20 的規定）。
+// 老玩家已經超過預定上限的，上限調到「目前進度＋1」，不會突然被卡住。
 export const TRIAL_BASE = 12;
 export function ensureTrialCap(s) {
   if (!s.trialCap) s.trialCap = Math.max(TRIAL_BASE, s.level + 1);

@@ -30,6 +30,16 @@ export const NEWS = [
       ja: ['12/20〜12/26 限定：道に雪が舞い、赤い提灯と雪をかぶった松の木が並び、狐仙と分身がサンタ帽をかぶります。', '宝の甕がプレゼント箱に。開けると分身が増えるのは同じです。', '期間中は毎日 1 回、ホーム画面でクリスマスプレゼントを受け取れます：霊玉 +200（無料）。', '設定の音楽・効果音が音量スライダー（0〜100%）になりました。', 'スマホでの動作を大幅に軽量化しました。'],
     },
   },
+  {
+    id: 4, date: '2026-12-20',
+    title: { 'zh-Hant': '聖誕祭加碼：異獸也戴上紅帽', 'zh-Hans': '圣诞祭加码：异兽也戴上红帽', en: 'Yule Fest extras: hats for the beasts too', ja: 'クリスマス祭の追加：異獣もサンタ帽' },
+    body: {
+      'zh-Hant': ['聖誕祭期間（到 12/26），路上的異獸和每關首領也戴上聖誕帽。', '結算畫面換上節慶裝扮：朱紅金框、兩盞福字燈籠。', '失敗時結算會寫出「這局撿到多少靈玉、失敗只能帶回一半」，不再像是少算。', '設定新增「意見回饋」，可以直接告訴我們問題或建議。', '局內畫面改用 WebGL 繪製，手機更順。', '修正網頁版的一些問題。'],
+      'zh-Hans': ['圣诞祭期间（到 12/26），路上的异兽和每关首领也戴上圣诞帽。', '结算画面换上节庆装扮：朱红金框、两盏福字灯笼。', '失败时结算会写出「这局捡到多少灵玉、失败只能带回一半」，不再像是少算。', '设置新增「意见反馈」，可以直接告诉我们问题或建议。', '局内画面改用 WebGL 绘制，手机更顺。', '修正网页版的一些问题。'],
+      en: ['During the Yule Fest (until Dec 26), the beasts on the road and every stage boss wear Santa hats too.', 'The results screen gets festive: a red-and-gold frame and two lucky lanterns.', 'On defeat, the results now show how much jade you picked up and that only half is kept — no more "missing" jade.', 'New in Settings: Feedback — tell us about bugs or ideas directly.', 'Stages are now drawn with WebGL for smoother play on phones.', 'Fixed a few web version issues.'],
+      ja: ['クリスマス祭の期間中（12/26 まで）、道中の異獣と各ステージのボスもサンタ帽をかぶります。', 'リザルト画面がお祭り仕様に：朱と金の枠と「福」の提灯 2 つ。', '失敗時のリザルトに「拾った霊玉と、失敗時は半分だけ獲得」と表示するようにしました。', '設定に「ご意見」を追加。不具合や要望を直接送れます。', 'ステージの描画を WebGL にして、スマホでより滑らかになりました。', 'Web 版のいくつかの問題を修正しました。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

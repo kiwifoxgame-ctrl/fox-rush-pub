@@ -2,8 +2,10 @@
 const Q = new URLSearchParams(location.search);
 const C = window.Capacitor;
 export const IS_APP = !!(C && typeof C.isNativePlatform === 'function' && C.isNativePlatform());
-/** 開發測試：網頁也顯示商店與廣告按鈕，廣告用假的、購買走伺服器的 test 模式（start.bat 有設 IAP_MODE=test） */
-export const MOCK_PAY = !IS_APP && Q.has('mockpay');
+/** 本機開發（127.0.0.1／localhost 的網頁，不含 APP）：測試接口 window.__fox 與 ?mockpay 只在這裡開放，公開網頁版沒有 */
+export const DEV = !IS_APP && /^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+/** 開發測試：網頁也顯示商店與廣告按鈕，廣告用假的、購買走伺服器的 test 模式；只在本機 */
+export const MOCK_PAY = DEV && Q.has('mockpay');
 /** 網頁試玩上限：要等 APP 真的上架 Play 才在 config.js 打開 FR_TRIAL，否則網頁玩家會被卡住又沒有 APP 可下載 */
 export const TRIAL = !IS_APP && (!!window.FR_TRIAL || Q.has('trial'));
 export const PLAY_URL = window.FR_PLAY_URL || 'https://play.google.com/store/apps/details?id=com.kiwifoxgames.foxrush';

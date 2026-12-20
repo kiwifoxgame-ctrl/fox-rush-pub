@@ -3,12 +3,14 @@ import { createRun, step, settle, botTarget, DT, ROAD, HEROES, heroOf, UPGRADES,
 import { t, setLang, getLang, detectLang, LANGS, LANG_NAMES, pickLang } from './core/i18n.js';
 import { NEWS, latestNewsId, unseenNews } from './core/news.js';
 import { load, persist, buyUpgrade, buyHero, applyResult } from './core/save.js';
+import { FB_KINDS, FB_MAX, FB_COOLDOWN, platformTag, sendFeedback } from './core/feedback.js';
 import { createCloud, check, KNOWN_ERRORS } from './core/account.js';
-import { IS_APP, MOCK_PAY, TRIAL, PLAY_URL, SLOT, BRAND } from './core/platform.js';
+import { IS_APP, DEV, MOCK_PAY, TRIAL, PLAY_URL, SLOT, BRAND } from './core/platform.js';
 import { applyGrant, noAds, startBonus, shopList, wantsInterstitial, ensureTrialCap, trialBlocks, AD_START_CLONES, AD_DOUBLE } from './core/shop.js';
 import { createAds } from './core/ads.js';
 import { createIap } from './core/iap.js';
-import { View } from './view/render.js';
+import { View as View2D } from './view/render.js';
+import { View as ViewGL, glSupported } from './view/render_gl.js';
 import { xmasOn, giftReady, claimGift, XMAS } from './core/event.js';
 import { lantern, hat } from './view/xmas.js';
 import { Sound } from './view/audio.js';
@@ -24,11 +26,15 @@ if (Q.get('lang')) save.lang = Q.get('lang');
 setLang(save.lang);
 const snd = new Sound();
 snd.setMusicVol(TEST ? 0 : save.musicVol); snd.setSoundVol(TEST ? 0 : save.soundVol);
-const view = new View($('cv'));
+// 有 WebGL 就用 PixiJS 版（手機才跑得到 60fps），沒有才用 Canvas 2D；?gl=0 強制 2D。FPS 診斷模式可換渲染器，所以用 let
+const USE_GL = glSupported() && !/[?&]gl=0\b/.test(location.search);
+let view = USE_GL ? new ViewGL($('cv')) : new View2D($('cv'));
 // 聖誕祭：本地時間 12/20–12/26 自動開；?xmas=1／?xmas=0 測試用強制開關
 const XMAS_ON = xmasOn(new Date(), Q.get('xmas'));
 view.setXmas(XMAS_ON);
 const cloud = createCloud({ store, base: window.FR_API || '', lang: getLang, slot: SLOT });
+/** 試玩上限是否生效：白名單帳號（伺服器 TRIAL_FULL）不受限 */
+const trialOn = () => TRIAL && !cloud.full;
 const commit = () => { save.at = Date.now(); persist(store, save); cloud.touch(); };
 // 雲端同步改到本機存檔：重新讀進來（每台裝置自己的語言與音量設定不動）
 cloud.onChange = () => { Object.assign(save, load(store)); if (mode === 'home') { refreshHome(); if (acctView) showAccount(); } };
@@ -71,7 +77,7 @@ function refreshHome() {
   $('lvTheme').textContent = t('th_' + themeOf(selLevel));
   const st = save.stars[selLevel] || 0;
   $('lvStars').textContent = st ? '★'.repeat(st) + '☆'.repeat(3 - st) : '';
-  $('lvPrev').disabled = selLevel <= 1; $('lvNext').disabled = selLevel >= save.level || (TRIAL && selLevel >= save.trialCap);
+  $('lvPrev').disabled = selLevel <= 1; $('lvNext').disabled = selLevel >= save.level || (trialOn() && selLevel >= save.trialCap);
   $('btnShop').classList.toggle('hidden', !iap.available);
   const adB = $('btnAdStart');
   adB.classList.toggle('hidden', !ads.available);
@@ -137,7 +143,7 @@ $('btnGift').onclick = () => {
 };
 
 // ---------- 面板 ----------
-function openModal(html) { $('panel').innerHTML = html; $('modal').classList.remove('hidden'); $('panel').scrollTop = 0; }
+function openModal(html) { $('panel').innerHTML = html; $('panel').classList.toggle('xres', html.includes('class="xlan')); $('modal').classList.remove('hidden'); $('panel').scrollTop = 0; }
 function closeModal() { $('modal').classList.add('hidden'); $('panel').innerHTML = ''; shopOpen = false; }
 const modalOpen = () => !$('modal').classList.contains('hidden');
 let toastT = 0;
@@ -203,7 +209,8 @@ function showSettings() {
     ${volRow('music', save.musicVol)}
     ${volRow('sound', save.soundVol)}
     <div class="srow"><span>${t('news')}</span><button class="btn small alt" data-act="news">▶</button></div>
-    <div class="srow"><span>${t('account')}</span><button class="btn small alt" data-act="account">▶</button></div>` + closeBtn());
+    <div class="srow"><span>${t('account')}</span><button class="btn small alt" data-act="account">▶</button></div>
+    <div class="srow"><span>${t('feedback')}</span><button class="btn small alt" data-act="feedback">▶</button></div>` + closeBtn());
   $('selLang').onchange = e => { save.lang = setLang(e.target.value); commit(); refreshHome(); showSettings(); };
   for (const k of ['music', 'sound']) {
     const el = $('vol_' + k), pct = $('volPct_' + k), key = k + 'Vol';
@@ -217,6 +224,32 @@ function showSettings() {
 /** 音量拉桿（0–100%） */
 const volRow = (k, v) => `<div class="srow vol"><span>${t(k)}</span>
   <input type="range" id="vol_${k}" min="0" max="100" step="5" value="${Math.round(v * 100)}" aria-label="${t(k)}"><b id="volPct_${k}"></b></div>`;
+// ---------- 意見回饋 ----------
+let fbKind = 'bug', fbText = '', fbBusy = false, fbLast = 0;
+function showFeedback(msg = '', err = false) {
+  const dis = fbBusy ? 'disabled' : '';
+  openModal(`<h2>${t('feedback')}</h2>
+    <div class="tabs fbkinds">${FB_KINDS.map(k => `<button class="${k === fbKind ? 'on' : ''}" data-act="fbKind" data-id="${k}" ${dis}>${t('fbKind_' + k)}</button>`).join('')}</div>
+    <p class="note">${t('fbHint')}</p>
+    <textarea id="fbText" class="fbtext" maxlength="${FB_MAX}" rows="6" ${dis}>${esc(fbText)}</textarea>
+    <div class="fbcount"><span id="fbCnt">${fbText.length}/${FB_MAX}</span></div>
+    <div class="msg ${err ? 'err' : ''}" id="fbMsg">${esc(msg)}</div>
+    <div class="foot"><button class="btn alt" data-act="fbCancel" ${dis}>${t('fbCancel')}</button><button class="btn" data-act="fbSend" ${dis}>${t('fbSend')}</button></div>`);
+  const ta = $('fbText');
+  ta.oninput = () => { fbText = ta.value; $('fbCnt').textContent = fbText.length + '/' + FB_MAX; };
+}
+async function fbSubmit() {
+  fbText = $('fbText').value;
+  if (fbText.trim().length < 2) return showFeedback(t('fbShort'), true);
+  if (Date.now() - fbLast < FB_COOLDOWN) return showFeedback(t('fbWait'), true);
+  fbBusy = true; showFeedback();
+  const r = await sendFeedback({ base: window.FR_API || '', kind: fbKind, text: fbText.trim(), version: 'n' + latestNewsId(),
+    platform: platformTag({ isApp: IS_APP, ua: navigator.userAgent }), lang: getLang() });
+  fbBusy = false;
+  if (!modalOpen() || !$('fbText')) return;
+  if (r === 'ok') { fbLast = Date.now(); fbText = ''; closeModal(); toast(t('fbThanks')); }
+  else showFeedback(t(r === 'limit' ? 'fbLimit' : r === 'off' ? 'fbOff' : 'fbFail'), true);
+}
 function showNews(list) {
   openModal(`<h2>${t('news')}</h2><div class="news list">` + list.map(n =>
     `<h3>${pickLang(n.title)}<small>${n.date}</small></h3><ul>${pickLang(n.body).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') +
@@ -282,16 +315,24 @@ function showPause() {
   paused = true;
   openModal(`<h2>${t('pause')}</h2><div class="foot" style="flex-direction:column"><button class="btn" data-act="resume">${t('resume')}</button><button class="btn alt" data-act="quit">${t('quit')}</button></div>`);
 }
+/** 聖誕祭的結算面板：朱紅金框、兩角吊福字燈籠、橫幅（只動畫面） */
+let xLanUrl = '';
+function xmasResDeco() {
+  if (!XMAS_ON) return '';
+  if (!xLanUrl) xLanUrl = lantern(64).toDataURL();
+  return `<img class="xlan l" src="${xLanUrl}" alt=""><img class="xlan r" src="${xLanUrl}" alt=""><div class="xribbon">${t('xmasTitle')}</div>`;
+}
 function showResult(res) {
   const lv = run.level;
   lastRes = res;
   const dbl = ads.available && res.jade > 0 && !res.doubled
     ? `<div class="foot"><button class="btn small" data-act="adDouble">${noAds(save) ? t('adDouble').replace('📺', '🎁') : t('adDouble')}</button></div>` : '';
-  openModal(`<h2>${t(res.win ? 'win' : 'lose')}</h2>
+  openModal(`${xmasResDeco()}<h2>${t(res.win ? 'win' : 'lose')}</h2>
     ${res.win ? `<div class="stars">${'★'.repeat(res.stars)}<i>${'★'.repeat(3 - res.stars)}</i></div>` : ''}
     <div class="rrow"><span>${t('r_count')}</span><b>${res.count}</b></div>
     <div class="rrow"><span>${t('r_kills')}</span><b>${res.kills}</b></div>
     <div class="rrow"><span>${t('r_jade')}</span><b>${price('+' + res.jade)}</b></div>
+    ${!res.win && res.picked > res.jade ? `<div class="rnote">${t('r_jadeHalf', { n: res.picked })}</div>` : ''}
     ${dbl}
     ${res.win ? '' : `<div class="tip">${t('loseTip')}</div>`}
     <div class="foot"><button class="btn alt" data-act="home">${t('home')}</button>
@@ -304,6 +345,10 @@ $('modal').addEventListener('click', e => {
   snd.sfx('sfx_click');
   if (act === 'close') { acctView = ''; closeModal(); }
   else if (act === 'account') showAccount(cloud.signedIn ? 'me' : 'bind');
+  else if (act === 'feedback') showFeedback();
+  else if (act === 'fbKind') { fbText = $('fbText').value; fbKind = id; showFeedback(); }
+  else if (act === 'fbSend') fbSubmit();
+  else if (act === 'fbCancel') showSettings();
   else if (act === 'acctTab') showAccount(id);
   else if (act === 'acctGo') acctGo();
   else if (act === 'acctSync') { acctBusy = true; showAccount(); cloud.sync().then(() => { acctBusy = false; acctMsg = cloud.status === 'ok' ? '' : errText(new Error(cloud.lastError)); acctErr = cloud.status !== 'ok'; if (acctView && modalOpen()) showAccount(); }); }
@@ -346,7 +391,7 @@ $('btnPause').onclick = () => { if (mode === 'run' && !paused) showPause(); };
 
 // ---------- 一局 ----------
 async function startRun(level) {
-  if (TRIAL && trialBlocks(save, level)) { if (mode === 'run') { mode = 'home'; run = null; $('hud').classList.add('hidden'); $('home').classList.remove('hidden'); refreshHome(); } showTrialEnd(); return; }
+  if (trialOn() && trialBlocks(save, level)) { if (mode === 'run') { mode = 'home'; run = null; $('hud').classList.add('hidden'); $('home').classList.remove('hidden'); refreshHome(); } showTrialEnd(); return; }
   closeModal(); $('loading').classList.remove('hidden', 'boot'); $('loadingText').textContent = t('loading');
   const s = createRun(level, { hero: save.hero, up: save.up });
   const extra = startBonus(save) + adStartBonus;   // 新手禮包永久 +5、看廣告換的這一局 +10
@@ -381,14 +426,46 @@ const fpsEl = (window.FR_FPS || /[?&]fps\b/.test(location.search)) ? Object.assi
 let fpsN = 0, fpsT = 0, fpsWorst = 0;
 function fpsTick(dt) {
   fpsN++; fpsT += dt; fpsWorst = Math.max(fpsWorst, dt);
-  if (fpsT >= 0.5) { fpsEl.textContent = `${Math.round(fpsN / fpsT)} fps · max ${Math.round(fpsWorst * 1000)}ms · ${view.W}×${view.H}`; fpsN = 0; fpsT = 0; fpsWorst = 0; }
+  if (fpsT >= 0.5) { fpsEl.textContent = `[${fpsMode}] ${FPS_MODES[fpsMode]} · ${Math.round(fpsN / fpsT)} fps · max ${Math.round(fpsWorst * 1000)}ms · ${view.W}×${view.H}`; fpsN = 0; fpsT = 0; fpsWorst = 0; }
 }
+// 診斷模式：點 FPS 字樣切換渲染器，實機比較（舊版 render_legacy.js 只有 build-app.ps1 -Fps 的 APP 會帶）。
+// WebGL 已經佔用 #cv，Canvas 2D 版改畫在疊上去的 #cv2（不吃觸控，滑動照樣由 #cv 收）
+const FPS_MODES = USE_GL ? ['WebGL', 'WebGL 低解析度', 'Canvas 2D', '舊版 2D'] : ['Canvas 2D', 'Canvas 2D 低解析度', '舊版 2D'];
+const mainView = view, mainBudget = view.budget;
+let fpsMode = 0, alt = {}, cv2 = null;
+async function altView(kind) {
+  if (alt[kind]) return alt[kind];
+  let c = $('cv');
+  if (USE_GL) {
+    if (!cv2) { cv2 = document.createElement('canvas'); cv2.id = 'cv2'; cv2.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;pointer-events:none'; $('cv').after(cv2); }
+    c = cv2;
+  }
+  const V = kind === 'legacy' ? (await import('./view/render_legacy.js')).View : View2D;
+  return (alt[kind] = new V(c));
+}
+async function setFpsMode(i) {
+  fpsMode = i % FPS_MODES.length;
+  const name = FPS_MODES[fpsMode];
+  mainView.budget = /低解析度/.test(name) ? 0.6e6 : mainBudget;
+  let v = mainView;
+  try {
+    if (USE_GL && name === 'Canvas 2D') v = await altView('2d');
+    else if (/舊版/.test(name)) v = await altView('legacy');
+  } catch (e) { toast('沒有舊版渲染器（要用 build-app.ps1 -Fps 打包）'); fpsMode = 0; v = mainView; }
+  if (v.setXmas) v.setXmas(XMAS_ON);
+  if (run) await v.load(run.theme);
+  v.resize(); if (run) v.reset(run);
+  view = v;
+  if (cv2) { const on = v !== mainView && USE_GL; cv2.style.display = on ? 'block' : 'none'; $('cv').style.opacity = on ? '0' : '1'; }
+  fpsN = 0; fpsT = 0; fpsWorst = 0; fpsEl.textContent = `[${fpsMode}] ${name} …`;
+}
+if (fpsEl) fpsEl.onclick = () => setFpsMode(fpsMode + 1);
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
   if (mode === 'home' && XMAS_ON && xHome && !document.hidden) drawXmasHome(now);
   if (mode !== 'run' || !run) return;
-  if (!paused && !TEST && dt < 0.1) perf(dt);
+  if (!paused && !TEST && !fpsEl && dt < 0.5) perf(dt);   // 很卡（每格 100ms 以上）也要能降畫質；診斷模式不自動降
   if (fpsEl && dt > 0) fpsTick(dt);
   if (!paused) {
     const kx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
@@ -436,14 +513,15 @@ addEventListener('resize', () => { view.resize(); placeHat(); });
 addEventListener('blur', () => { if (mode === 'run' && !paused && !TEST && run && (run.phase === 'run' || run.phase === 'boss')) showPause(); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
-// ---------- 測試接口 ----------
-window.__fox = {
+// ---------- 測試接口（只在本機開發；公開網頁版只留線上檢查要用的唯讀狀態與機器人快轉，不碰存檔、商店、雲端） ----------
+const FOX_TEST = {
   save, get run() { return run; }, get mode() { return mode; }, view, WEAPONS, snd,
   start: lv => startRun(lv), home: showHome, setBot: v => { bot = v; }, setTarget: x => { targetX = x; },
   commit, heroOf, cloud, ads, iap, grant, IS_APP, MOCK_PAY, TRIAL, XMAS_ON,
   /** 快轉 n 格（不等畫面），自動測試用 */
   ff(n, useBot = true) { for (let i = 0; i < n && run && (run.phase === 'run' || run.phase === 'boss'); i++) { step(run, useBot ? botTarget(run) : targetX); view.onEvents(run, run.events, () => {}); run.events.length = 0; } return run && run.phase; },
 };
+window.__fox = DEV ? FOX_TEST : Object.freeze({ get mode() { return mode; }, setBot: FOX_TEST.setBot, ff: FOX_TEST.ff });
 
 // 啟動載入畫面：公司標誌＋免責聲明，至少顯示 1 秒（自動測試不等）
 // 啟動品牌畫面只在 APP（或 ?brand=1）：標誌用 JS 建立，網頁版完全不下載；至少顯示 1 秒（自動測試不等）。網頁版維持簡單的載入畫面
