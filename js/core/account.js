@@ -11,13 +11,15 @@ export const check = {
   code: v => { v = String(v || '').replace(/\D/g, ''); if (v.length !== 6) throw new Error('bad_code'); return v; },
 };
 export const KNOWN_ERRORS = ['bad_email', 'bad_password', 'email_taken', 'already_bound', 'too_soon', 'rate_limited', 'mail_off', 'mail_busy',
-  'mail_failed', 'bad_code', 'code_not_found', 'bad_login', 'banned', 'offline', 'save_too_large', 'signed_out'];
+  'mail_failed', 'bad_code', 'code_not_found', 'bad_login', 'banned', 'offline', 'save_too_large', 'signed_out',
+  'pay_closed', 'store_unavailable', 'not_purchased'];
 /** 伺服器的語言代碼 */
 export const mailLang = l => ({ 'zh-Hant': 'zh', 'zh-Hans': 'zh-CN', en: 'en', ja: 'ja' }[l] || 'zh');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const LOCAL_ONLY = ['lang', 'music', 'sound'];   // 每台裝置各自的設定，不跟著帳號走
+const LOCAL_ONLY = ['lang', 'musicVol', 'soundVol'];   // 每台裝置各自的設定，不跟著帳號走
 
-export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a), lang = () => 'zh-Hant' }) {
+// slot：網頁試玩 'web' 與 APP 正式版 'app' 的雲端存檔分開放（同一個信箱帳號兩邊進度不互通，使用者 2026-12-20 的規定）
+export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a), lang = () => 'zh-Hant', slot = 'web' }) {
   const get = k => { try { return JSON.parse(store.getItem(k)); } catch { return null; } };
   const set = (k, v) => { try { store.setItem(k, JSON.stringify(v)); } catch { /* 存不了就算了 */ } };
   base = base.replace(/\/$/, '');
@@ -55,7 +57,7 @@ export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a
     },
     async once() {
       for (let i = 0; i < 4; i++) {
-        const r = await call('GET', '/acct/save', undefined, this.st.token);
+        const r = await call('GET', '/acct/save?slot=' + slot, undefined, this.st.token);
         if (r.status === 401) { this.st = {}; this.keep(); throw new Error('signed_out'); }   // 在別處改了密碼：這台登出，存檔留著
         const srv = ok(r), mine = normalize(get(SAVE_KEY));
         const all = mergeSaves(mine, srv.data ? normalize(srv.data) : null);
@@ -64,16 +66,30 @@ export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a
         if (changed) set(SAVE_KEY, all);
         const up = { ...all }; for (const k of LOCAL_ONLY) delete up[k];
         if (srv.data && same(up, srv.data)) return changed;
-        const p = await call('PUT', '/acct/save', { baseRev: srv.rev, data: up }, this.st.token);
+        const p = await call('PUT', '/acct/save?slot=' + slot, { baseRev: srv.rev, data: up }, this.st.token);
         if (p.status === 409) continue;
         ok(p); return changed;
       }
       throw new Error('conflict');
     },
+    /** 伺服器上沒有玩家就建一個（儲值要綁在玩家身上；沒綁信箱也可以） */
+    async ensurePlayer() {
+      if (!this.st.token) { const g = ok(await call('POST', '/acct/guest', {})); this.st = { playerId: g.playerId, token: g.token }; this.keep(); }
+      return this.st.token;
+    },
+    /** 帶著玩家 token 呼叫伺服器（儲值驗證用）；token 失效就重建一次玩家 */
+    async api(method, path, body) {
+      for (let i = 0; ; i++) {
+        await this.ensurePlayer();
+        const r = await call(method, path, body, this.st.token, 20000);
+        if (r.status === 401 && !i && !this.st.email) { this.st = {}; this.keep(); continue; }
+        return ok(r);
+      }
+    },
     /** 綁定第一步：寄驗證碼（還沒有伺服器上的玩家就先建一個） */
     async bindRequest(email, password) {
       for (let i = 0; ; i++) {
-        if (!this.st.token) { const g = ok(await call('POST', '/acct/guest', {})); this.st = { playerId: g.playerId, token: g.token }; this.keep(); }
+        await this.ensurePlayer();
         const r = await call('POST', '/acct/bind/request', { email, password, lang: mailLang(lang()) }, this.st.token);
         if (r.status === 401 && !i) { this.st = {}; this.keep(); continue; }
         return ok(r);

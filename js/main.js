@@ -1,10 +1,16 @@
 // 主流程：主畫面 ↔ 一局 ↔ 結算，面板（角色／強化／設定／公告）。規則都在 core/rules.js。
-import { createRun, step, settle, botTarget, DT, ROAD, HEROES, heroOf, UPGRADES, upCost, themeOf, WEAPONS } from './core/rules.js';
+import { createRun, step, settle, botTarget, DT, ROAD, HEROES, heroOf, UPGRADES, upCost, themeOf, WEAPONS, BOSS_DIST } from './core/rules.js';
 import { t, setLang, getLang, detectLang, LANGS, LANG_NAMES, pickLang } from './core/i18n.js';
 import { NEWS, latestNewsId, unseenNews } from './core/news.js';
 import { load, persist, buyUpgrade, buyHero, applyResult } from './core/save.js';
 import { createCloud, check, KNOWN_ERRORS } from './core/account.js';
+import { IS_APP, MOCK_PAY, TRIAL, PLAY_URL, SLOT, BRAND } from './core/platform.js';
+import { applyGrant, noAds, startBonus, shopList, wantsInterstitial, ensureTrialCap, trialBlocks, AD_START_CLONES, AD_DOUBLE } from './core/shop.js';
+import { createAds } from './core/ads.js';
+import { createIap } from './core/iap.js';
 import { View } from './view/render.js';
+import { xmasOn, giftReady, claimGift, XMAS } from './core/event.js';
+import { lantern, hat } from './view/xmas.js';
 import { Sound } from './view/audio.js';
 
 const $ = id => document.getElementById(id);
@@ -17,12 +23,30 @@ if (!save.lang) save.lang = detectLang(navigator.language);
 if (Q.get('lang')) save.lang = Q.get('lang');
 setLang(save.lang);
 const snd = new Sound();
-snd.music = save.music && !TEST; snd.sound = save.sound && !TEST;
+snd.setMusicVol(TEST ? 0 : save.musicVol); snd.setSoundVol(TEST ? 0 : save.soundVol);
 const view = new View($('cv'));
-const cloud = createCloud({ store, base: window.FR_API || '', lang: getLang });
+// 聖誕祭：本地時間 12/20–12/26 自動開；?xmas=1／?xmas=0 測試用強制開關
+const XMAS_ON = xmasOn(new Date(), Q.get('xmas'));
+view.setXmas(XMAS_ON);
+const cloud = createCloud({ store, base: window.FR_API || '', lang: getLang, slot: SLOT });
 const commit = () => { save.at = Date.now(); persist(store, save); cloud.touch(); };
 // 雲端同步改到本機存檔：重新讀進來（每台裝置自己的語言與音量設定不動）
 cloud.onChange = () => { Object.assign(save, load(store)); if (mode === 'home') { refreshHome(); if (acctView) showAccount(); } };
+
+// 儲值與廣告（APP 才有；網頁試玩版不賣東西、不放廣告，?mockpay 是開發測試用）
+function grant(id, orderId) {
+  if (!applyGrant(save, id, orderId, HEROES.map(h => h.id))) return;
+  commit(); snd.sfx('sfx_upgrade');
+  if (orderId) toast(t('bought'));
+  if (mode === 'home') { refreshHome(); if (shopOpen) showShop(); }
+}
+const ads = createAds({ noAds: () => noAds(save), onShow: () => snd.pauseMusic(true), onHide: () => snd.pauseMusic(false),
+  onLoading: on => { $('adLoadingText').textContent = t('adLoading'); $('adLoadingCancel').textContent = t('cancel'); $('adLoading').classList.toggle('hidden', !on); } });
+/** 獎勵廣告失敗的提示；玩家自己取消就不提示 */
+const adFailMsg = () => ads.lastError === 'cancel' ? '' : t(ads.lastError === 'load' ? 'adLoadFail' : 'adFail');
+const iap = createIap({ cloud, onGrant: grant, onError: e => toast(errText(e)) });
+let shopOpen = false, adStartBonus = 0, lastRes = null;
+if (TRIAL && !save.trialCap) { ensureTrialCap(save); commit(); }   // 試玩上限第一次生效：老玩家依目前進度往上調
 
 let run = null, paused = false, bot = Q.has('bot'), targetX = 0, acc = 0, last = 0, selLevel = save.level, mode = 'home', endT = 0;
 const keys = {};
@@ -47,13 +71,74 @@ function refreshHome() {
   $('lvTheme').textContent = t('th_' + themeOf(selLevel));
   const st = save.stars[selLevel] || 0;
   $('lvStars').textContent = st ? '★'.repeat(st) + '☆'.repeat(3 - st) : '';
-  $('lvPrev').disabled = selLevel <= 1; $('lvNext').disabled = selLevel >= save.level;
+  $('lvPrev').disabled = selLevel <= 1; $('lvNext').disabled = selLevel >= save.level || (TRIAL && selLevel >= save.trialCap);
+  $('btnShop').classList.toggle('hidden', !iap.available);
+  const adB = $('btnAdStart');
+  adB.classList.toggle('hidden', !ads.available);
+  adB.disabled = adStartBonus > 0;
+  adB.textContent = adStartBonus ? t('adStartOn', { n: adStartBonus }) : t('adStart', { n: AD_START_CLONES }).replace('📺', noAds(save) ? '🎁' : '📺');
+  refreshXmas();
   $('btnPlay').textContent = t('play'); $('btnHeroes').textContent = t('heroes'); $('btnUp').textContent = t('upgrades');
 }
 
+// ---------- 聖誕祭主畫面：橫幅＋每日紅包、雪與燈籠串、狐仙戴紅帽 ----------
+let xHome = null;
+function refreshXmas() {
+  $('xmasBox').classList.toggle('hidden', !XMAS_ON); $('xmasCv').classList.toggle('hidden', !XMAS_ON); $('homeHat').classList.toggle('hidden', !XMAS_ON);
+  if (!XMAS_ON) return;
+  if (!xHome) { xHome = { lan: lantern(96), hat: hat(160) }; $('homeHat').src = xHome.hat.toDataURL(); }
+  $('xmasTitle').textContent = t('xmasTitle');
+  const ready = giftReady(save), b = $('btnGift');
+  b.disabled = !ready; b.textContent = ready ? t('xmasGift', { n: XMAS.gift }) : t('xmasGot');
+  placeHat();
+}
+// 各狐仙立繪的頭頂位置（圖寬、圖高的比例）與帽子大小
+const HAT_AT = { chili: [0.52, 0.2, 0.26], shuanghua: [0.49, 0.22, 0.26], yuxian: [0.5, 0.21, 0.26], xinglan: [0.47, 0.14, 0.26],
+  jinyao: [0.51, 0.18, 0.26], xuanyue: [0.5, 0.17, 0.26], zhuling: [0.48, 0.16, 0.26], feiying: [0.48, 0.15, 0.26] };
+function placeHat() {
+  const im = $('homeHero'), h = $('homeHat');
+  if (!XMAS_ON || !im.complete || !im.naturalWidth) return;
+  const [ax, ay, sz] = HAT_AT[save.hero] || [0.5, 0.15, 0.26];
+  const w = im.offsetWidth * sz;
+  h.style.visibility = im.offsetHeight < 80 ? 'hidden' : '';   // 橫式矮畫面立繪被擠得很小時不畫帽子
+  h.style.width = w + 'px';
+  h.style.left = (im.offsetLeft + im.offsetWidth * ax - w * 0.42) + 'px';
+  h.style.top = (im.offsetTop + im.offsetHeight * ay - w * 0.9 * 0.8) + 'px';
+}
+$('homeHero').addEventListener('load', placeHat);
+function drawXmasHome(now) {
+  const cv = $('xmasCv'), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(cv.clientWidth * dpr), H = Math.round(cv.clientHeight * dpr);
+  if (!W || !H) return;
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const g = cv.getContext('2d'), T = now / 1000; g.clearRect(0, 0, W, H);
+  // 燈籠串：一條紅繩從左上垂到右上，燈籠只掛在兩側（不擋標題），輕輕擺動
+  const narrow = W / dpr < 600, us = narrow ? [0.3, 0.7] : [0.06, 0.17, 0.83, 0.94], n = us.length, y0 = H * 0.004, sag = H * 0.025, lh = Math.min(H * (narrow ? 0.068 : 0.085), 110 * dpr);   // 手機放在靈玉與設定鈕中間
+  g.strokeStyle = '#b3141c'; g.lineWidth = 2.5 * dpr; g.beginPath(); g.moveTo(0, y0); g.quadraticCurveTo(W / 2, y0 + sag * 2, W, y0); g.stroke();
+  for (let i = 0; i < n; i++) {
+    const u = us[i], x = W * u, y = y0 + sag * 4 * u * (1 - u), sw = Math.sin(T * 1.3 + i * 1.7) * 0.07;
+    const gl = g.createRadialGradient(x, y + lh * 0.45, 1, x, y + lh * 0.45, lh * 0.8);
+    gl.addColorStop(0, 'rgba(255,170,80,.35)'); gl.addColorStop(1, 'rgba(255,140,60,0)');
+    g.fillStyle = gl; g.fillRect(x - lh, y - lh * 0.3, lh * 2, lh * 1.6);
+    const w = lh * xHome.lan.width / xHome.lan.height;
+    g.save(); g.translate(x, y); g.rotate(sw); g.drawImage(xHome.lan, -w / 2, 0, w, lh); g.restore();
+  }
+  // 雪
+  g.fillStyle = '#fff';
+  for (let i = 0; i < 70; i++) {
+    const h1 = Math.sin(i * 127.1) * 43758.5453 % 1, h2 = Math.sin(i * 311.7) * 12543.13 % 1, sp = 0.5 + Math.abs(h2) * 0.8;
+    const y = ((Math.abs(h1) + T * 0.05 * sp) % 1) * H, x = ((Math.abs(h2) + Math.sin(T * 0.6 + i) * 0.015) % 1) * W, r = (1 + Math.abs(h1 * 2.2)) * dpr;
+    g.globalAlpha = 0.55 + 0.4 * Math.abs(h2); g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+$('btnGift').onclick = () => {
+  const n = claimGift(save); if (!n) return;
+  commit(); snd.sfx('sfx_coin'); toast(t('xmasThanks', { n })); refreshHome();
+};
+
 // ---------- 面板 ----------
 function openModal(html) { $('panel').innerHTML = html; $('modal').classList.remove('hidden'); $('panel').scrollTop = 0; }
-function closeModal() { $('modal').classList.add('hidden'); $('panel').innerHTML = ''; }
+function closeModal() { $('modal').classList.add('hidden'); $('panel').innerHTML = ''; shopOpen = false; }
 const modalOpen = () => !$('modal').classList.contains('hidden');
 let toastT = 0;
 function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 1400); }
@@ -80,17 +165,60 @@ function showUpgrades() {
       ${max ? `<button class="btn small alt" disabled>${t('maxed')}</button>` : `<button class="btn small" data-act="up" data-id="${id}">${price(upCost(id, lv))}</button>`}</div>`;
   }).join('') + closeBtn());
 }
+function showShop() {
+  const allHeroes = HEROES.every(h => save.heroes.includes(h.id));
+  openModal(`<h2>${t('shop')}</h2>` + shopList(save).map(p => {
+    const own = p.nc && (save.owned[p.id] || (p.id === 'allheroes' && allHeroes));
+    const desc = p.id.startsWith('jade') ? t('pd_jade', { n: p.jade }) : t('pd_' + p.id);
+    return `<div class="card"><div class="info"><b>${t('pn_' + p.id)}</b><span>${desc}</span></div>
+      ${own ? `<button class="btn small alt" disabled>${t('owned')}</button>` : `<button class="btn small" data-act="iap" data-id="${p.id}">${esc(iap.prices[p.id] || 'NT$' + p.price)}</button>`}</div>`;
+  }).join('') + `<p class="note">${t('shopNote')}</p><div class="foot"><button class="btn alt" data-act="restore">${t('restore')}</button><button class="btn alt" data-act="close">${t('close')}</button></div>`);
+  shopOpen = true;
+}
+function showTrialEnd() {
+  openModal(`<h2>${t('trialTitle')}</h2><p class="note">${t('trialBody', { n: save.trialCap })}</p>
+    <div class="foot"><button class="btn alt" data-act="home">${t('home')}</button><a class="btn" href="${PLAY_URL}" target="_blank" rel="noopener">${t('trialGet')}</a></div>`);
+}
+function showRevive() {
+  openModal(`<h2>${t('reviveTitle')}</h2><p class="note">${t('reviveAsk')}</p>
+    <div class="foot"><button class="btn alt" data-act="giveup">${t('giveUp')}</button><button class="btn" data-act="revive">${noAds(save) ? t('revive').replace('📺', '🎁') : t('revive')}</button></div>`);
+}
+function doRevive() {
+  run.revived = true;
+  run.count = Math.max(10, Math.floor(run.peak * 0.4));
+  run.phase = run.z >= run.length - BOSS_DIST ? 'boss' : 'run';
+  endT = 0; closeModal();
+  snd.play(run.phase === 'boss' ? 'bgm_boss' : 'bgm_battle');
+}
+/** 一局真的結束：結算、存檔、顯示結果 */
+function finishRun(delay) {
+  const res = settle(run);
+  applyResult(save, run.level, res); commit();
+  snd.play(''); snd.sfx(res.win ? 'sfx_win' : 'sfx_lose');
+  setTimeout(() => { if (run && mode === 'run') showResult(res); }, delay);
+}
 function showSettings() {
   openModal(`<h2>${t('settings')}</h2>
     <div class="srow"><span>${t('language')}</span><select id="selLang">${LANGS.map(l => `<option value="${l}" ${l === getLang() ? 'selected' : ''}>${LANG_NAMES[l]}</option>`).join('')}</select></div>
-    <div class="srow"><span>${t('music')}</span><button class="btn small alt" data-act="music">${t(save.music ? 'on' : 'off')}</button></div>
-    <div class="srow"><span>${t('sound')}</span><button class="btn small alt" data-act="sound">${t(save.sound ? 'on' : 'off')}</button></div>
+    ${volRow('music', save.musicVol)}
+    ${volRow('sound', save.soundVol)}
     <div class="srow"><span>${t('news')}</span><button class="btn small alt" data-act="news">▶</button></div>
     <div class="srow"><span>${t('account')}</span><button class="btn small alt" data-act="account">▶</button></div>` + closeBtn());
   $('selLang').onchange = e => { save.lang = setLang(e.target.value); commit(); refreshHome(); showSettings(); };
+  for (const k of ['music', 'sound']) {
+    const el = $('vol_' + k), pct = $('volPct_' + k), key = k + 'Vol';
+    const show = () => { el.style.setProperty('--p', el.value + '%'); pct.textContent = el.value + '%'; };
+    show();
+    // 拖動時即時套用（音樂馬上變大小聲），放開才存檔；音效放開時播一聲試聽
+    el.oninput = () => { show(); save[key] = el.value / 100; if (k === 'music') snd.setMusicVol(TEST ? 0 : save[key]); else snd.setSoundVol(TEST ? 0 : save[key]); };
+    el.onchange = () => { el.oninput(); commit(); if (k === 'sound') snd.sfx('sfx_coin'); };
+  }
 }
+/** 音量拉桿（0–100%） */
+const volRow = (k, v) => `<div class="srow vol"><span>${t(k)}</span>
+  <input type="range" id="vol_${k}" min="0" max="100" step="5" value="${Math.round(v * 100)}" aria-label="${t(k)}"><b id="volPct_${k}"></b></div>`;
 function showNews(list) {
-  openModal(`<h2>${t('news')}</h2><div class="news">` + list.map(n =>
+  openModal(`<h2>${t('news')}</h2><div class="news list">` + list.map(n =>
     `<h3>${pickLang(n.title)}<small>${n.date}</small></h3><ul>${pickLang(n.body).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') +
     `</div><div class="foot"><button class="btn" data-act="newsok">${t('ok')}</button></div>`);
 }
@@ -156,11 +284,15 @@ function showPause() {
 }
 function showResult(res) {
   const lv = run.level;
+  lastRes = res;
+  const dbl = ads.available && res.jade > 0 && !res.doubled
+    ? `<div class="foot"><button class="btn small" data-act="adDouble">${noAds(save) ? t('adDouble').replace('📺', '🎁') : t('adDouble')}</button></div>` : '';
   openModal(`<h2>${t(res.win ? 'win' : 'lose')}</h2>
     ${res.win ? `<div class="stars">${'★'.repeat(res.stars)}<i>${'★'.repeat(3 - res.stars)}</i></div>` : ''}
     <div class="rrow"><span>${t('r_count')}</span><b>${res.count}</b></div>
     <div class="rrow"><span>${t('r_kills')}</span><b>${res.kills}</b></div>
     <div class="rrow"><span>${t('r_jade')}</span><b>${price('+' + res.jade)}</b></div>
+    ${dbl}
     ${res.win ? '' : `<div class="tip">${t('loseTip')}</div>`}
     <div class="foot"><button class="btn alt" data-act="home">${t('home')}</button>
     <button class="btn" data-act="${res.win ? 'next' : 'retry'}" data-lv="${res.win ? lv + 1 : lv}">${t(res.win ? 'next' : 'retry')}</button></div>`);
@@ -179,26 +311,47 @@ $('modal').addEventListener('click', e => {
   else if (act === 'hero') { save.hero = id; commit(); refreshHome(); showHeroes(); }
   else if (act === 'buyhero') { if (buyHero(save, id)) { snd.sfx('sfx_upgrade'); commit(); refreshHome(); showHeroes(); } else { snd.sfx('sfx_error'); toast(t('noJade')); } }
   else if (act === 'up') { if (buyUpgrade(save, id)) { snd.sfx('sfx_upgrade'); commit(); refreshHome(); showUpgrades(); } else { snd.sfx('sfx_error'); toast(t('noJade')); } }
-  else if (act === 'music') { save.music = !save.music; snd.setMusic(save.music && !TEST); commit(); showSettings(); }
-  else if (act === 'sound') { save.sound = !save.sound; snd.setSound(save.sound && !TEST); commit(); showSettings(); }
   else if (act === 'news') showNews([...NEWS].sort((a, b) => b.id - a.id));
   else if (act === 'newsok') { save.newsSeen = latestNewsId(); commit(); closeModal(); }
   else if (act === 'resume') { paused = false; closeModal(); }
   else if (act === 'quit' || act === 'home') { paused = false; selLevel = save.level; showHome(); }
+  else if (act === 'next' && run && wantsInterstitial(save, run.level, true, ads.lastInterstitial, Date.now())) ads.interstitial().then(() => startRun(+b.dataset.lv));
   else if (act === 'next' || act === 'retry') startRun(+b.dataset.lv);
+  else if (act === 'iap') { b.disabled = true; iap.buy(id).then(() => { if (shopOpen) showShop(); }); }
+  else if (act === 'restore') iap.restore().then(n => { toast(t('restored', { n })); if (shopOpen) showShop(); });
+  else if (act === 'revive') ads.rewarded().then(ok => {
+    if (!run || mode !== 'run') return;
+    if (ok) doRevive();
+    else if (ads.lastError === 'closed') { toast(adFailMsg()); closeModal(); finishRun(300); }
+    else if (adFailMsg()) toast(adFailMsg());   // 載入失敗／取消：留在復活視窗，可以再試或放棄
+  });
+  else if (act === 'giveup') { closeModal(); finishRun(200); }
+  else if (act === 'adDouble') ads.rewarded().then(ok => {
+    if (!ok) { if (adFailMsg()) toast(adFailMsg()); return; }
+    if (!lastRes || lastRes.doubled) return;
+    save.jade += lastRes.jade * (AD_DOUBLE - 1); lastRes.doubled = true; lastRes.jade *= AD_DOUBLE; commit();
+    toast(t('adDoubled')); snd.sfx('sfx_coin'); if (run && mode === 'run') showResult(lastRes);
+  });
 });
 $('btnPlay').onclick = () => { snd.sfx('sfx_click'); startRun(selLevel); };
 $('btnHeroes').onclick = () => { snd.sfx('sfx_click'); showHeroes(); };
 $('btnUp').onclick = () => { snd.sfx('sfx_click'); showUpgrades(); };
 $('btnSettings').onclick = () => { snd.sfx('sfx_click'); showSettings(); };
+$('btnShop').onclick = () => { snd.sfx('sfx_click'); showShop(); };
+$('btnAdStart').onclick = () => { snd.sfx('sfx_click'); ads.rewarded().then(ok => { if (ok) { adStartBonus = AD_START_CLONES; snd.sfx('sfx_coin'); } else if (adFailMsg()) toast(adFailMsg()); refreshHome(); }); };
+$('adLoadingCancel').onclick = () => ads.cancelLoading();
 $('lvPrev').onclick = () => { selLevel--; refreshHome(); };
 $('lvNext').onclick = () => { selLevel++; refreshHome(); };
 $('btnPause').onclick = () => { if (mode === 'run' && !paused) showPause(); };
 
 // ---------- 一局 ----------
 async function startRun(level) {
-  closeModal(); $('loading').classList.remove('hidden'); $('loading').textContent = t('loading');
+  if (TRIAL && trialBlocks(save, level)) { if (mode === 'run') { mode = 'home'; run = null; $('hud').classList.add('hidden'); $('home').classList.remove('hidden'); refreshHome(); } showTrialEnd(); return; }
+  closeModal(); $('loading').classList.remove('hidden', 'boot'); $('loadingText').textContent = t('loading');
   const s = createRun(level, { hero: save.hero, up: save.up });
+  const extra = startBonus(save) + adStartBonus;   // 新手禮包永久 +5、看廣告換的這一局 +10
+  if (extra) { s.count += extra; s.peak = s.count; }
+  adStartBonus = 0;
   await view.load(s.theme);
   view.resize(); view.reset(s);
   run = s; targetX = 0; acc = 0; paused = false; endT = 0; mode = 'run'; selLevel = level;
@@ -217,10 +370,26 @@ function hud() {
 }
 function banner(msg) { const b = $('banner'); b.textContent = msg; b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }
 
+// 掉幀偵測：一局中累積約 2 秒低於 ~40fps 就降一級畫質（解析度、天氣粒子），記在本機
+let slowT = 0;
+function perf(dt) {
+  if (dt > 0.025) slowT += dt; else slowT = Math.max(0, slowT - dt * 0.5);
+  if (slowT > 2) { slowT = 0; view.degrade(); }
+}
+// 實機測試用的 FPS 顯示：網址加 ?fps，或 APP 用 build-app.ps1 -Fps 打包（config.js 的 FR_FPS）
+const fpsEl = (window.FR_FPS || /[?&]fps\b/.test(location.search)) ? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'fps' }) : null;
+let fpsN = 0, fpsT = 0, fpsWorst = 0;
+function fpsTick(dt) {
+  fpsN++; fpsT += dt; fpsWorst = Math.max(fpsWorst, dt);
+  if (fpsT >= 0.5) { fpsEl.textContent = `${Math.round(fpsN / fpsT)} fps · max ${Math.round(fpsWorst * 1000)}ms · ${view.W}×${view.H}`; fpsN = 0; fpsT = 0; fpsWorst = 0; }
+}
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
+  if (mode === 'home' && XMAS_ON && xHome && !document.hidden) drawXmasHome(now);
   if (mode !== 'run' || !run) return;
+  if (!paused && !TEST && dt < 0.1) perf(dt);
+  if (fpsEl && dt > 0) fpsTick(dt);
   if (!paused) {
     const kx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
     if (kx) targetX = Math.max(-ROAD, Math.min(ROAD, targetX + kx * 10 * dt));
@@ -241,10 +410,9 @@ function tick(now) {
     }
     if ((run.phase === 'win' || run.phase === 'lose') && !endT) {
       endT = now;
-      const res = settle(run);
-      applyResult(save, run.level, res); commit();
-      snd.play(''); snd.sfx(res.win ? 'sfx_win' : 'sfx_lose');
-      setTimeout(() => { if (run && mode === 'run') showResult(res); }, TEST ? 50 : 1300);
+      // 全滅：有廣告可看就先問要不要復活（每局一次），不要就照常結算
+      if (run.phase === 'lose' && !run.revived && ads.available) { snd.play(''); snd.sfx('sfx_lose'); setTimeout(() => { if (run && mode === 'run' && run.phase === 'lose') showRevive(); }, TEST ? 50 : 900); }
+      else finishRun(TEST ? 50 : 1300);
     }
     hud();
   }
@@ -264,18 +432,28 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape' || e.key === 'p') { if (mode === 'run' && !paused && !modalOpen()) showPause(); else if (paused) { paused = false; closeModal(); } }
 });
 addEventListener('keyup', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
-addEventListener('resize', () => view.resize());
+addEventListener('resize', () => { view.resize(); placeHat(); });
 addEventListener('blur', () => { if (mode === 'run' && !paused && !TEST && run && (run.phase === 'run' || run.phase === 'boss')) showPause(); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- 測試接口 ----------
 window.__fox = {
-  save, get run() { return run; }, get mode() { return mode; }, view, WEAPONS,
+  save, get run() { return run; }, get mode() { return mode; }, view, WEAPONS, snd,
   start: lv => startRun(lv), home: showHome, setBot: v => { bot = v; }, setTarget: x => { targetX = x; },
-  commit, heroOf, cloud,
+  commit, heroOf, cloud, ads, iap, grant, IS_APP, MOCK_PAY, TRIAL, XMAS_ON,
   /** 快轉 n 格（不等畫面），自動測試用 */
   ff(n, useBot = true) { for (let i = 0; i < n && run && (run.phase === 'run' || run.phase === 'boss'); i++) { step(run, useBot ? botTarget(run) : targetX); view.onEvents(run, run.events, () => {}); run.events.length = 0; } return run && run.phase; },
 };
 
-view.load().then(() => { $('loading').classList.add('hidden'); showHome(); requestAnimationFrame(tick); if (cloud.signedIn) cloud.sync(); })
-  .catch(err => { $('loading').textContent = String(err.message || err); });
+// 啟動載入畫面：公司標誌＋免責聲明，至少顯示 1 秒（自動測試不等）
+// 啟動品牌畫面只在 APP（或 ?brand=1）：標誌用 JS 建立，網頁版完全不下載；至少顯示 1 秒（自動測試不等）。網頁版維持簡單的載入畫面
+document.documentElement.lang = getLang();
+if (BRAND) {
+  const ld = $('loading'); ld.classList.add('boot'); $('loadingText').textContent = t('loading');
+  ld.insertAdjacentHTML('afterbegin', '<div class="ld-brand"><img src="img/kiwifox_logo_256.webp" srcset="img/kiwifox_logo_256.webp 1x, img/kiwifox_logo_512.webp 2x" alt="KiwiFox Culture"><b>KiwiFox Culture</b></div>');
+  ld.insertAdjacentHTML('beforeend', '<div class="ld-legal"><p id="loadingLegal"></p><p>© 2026 KiwiFox Culture</p></div>');
+  $('loadingLegal').textContent = t('disclaimer');
+}
+const bootMin = new Promise(r => setTimeout(r, BRAND && !TEST ? Math.max(0, 1000 - performance.now()) : 0));
+Promise.all([view.load(), bootMin]).then(() => { $('loading').classList.add('hidden'); $('loading').classList.remove('boot'); ads.init(); iap.init(); showHome(); requestAnimationFrame(tick); if (cloud.signedIn) cloud.sync(); })
+  .catch(err => { $('loadingText').textContent = String(err.message || err); });

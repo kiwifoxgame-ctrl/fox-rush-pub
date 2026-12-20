@@ -24,15 +24,19 @@
 </div>
 
 <div id="home" class="screen hidden">
+  <canvas id="xmasCv" class="xmas-cv hidden"></canvas>
   <div class="home-top">
     <div class="chip jade"><b class="ico-jade"></b><span id="homeJade">0</span></div>
+    <span class="grow"></span>
+    <button class="round hidden" id="btnShop" aria-label="shop">🛒</button>
     <button class="round" id="btnSettings" aria-label="settings">⚙</button>
   </div>
   <div class="logo">
     <h1 id="homeTitle"></h1>
     <p id="homeTag"></p>
   </div>
-  <div class="hero-stage"><img id="homeHero" alt=""></div>
+  <div id="xmasBox" class="xmas-box hidden"><span id="xmasTitle"></span><button class="btn small" id="btnGift"></button></div>
+  <div class="hero-stage"><img id="homeHero" alt=""><img id="homeHat" class="hat hidden" alt=""></div>
   <div class="home-bottom">
     <div class="lvsel">
       <button class="round" id="lvPrev" aria-label="previous">◀</button>
@@ -44,12 +48,14 @@
       <button class="btn alt" id="btnHeroes"></button>
       <button class="btn alt" id="btnUp"></button>
     </div>
+    <button class="btn alt small hidden" id="btnAdStart"></button>
   </div>
 </div>
 
 <div id="modal" class="modal hidden"><div class="panel" id="panel"></div></div>
 <div id="toast" class="toast hidden"></div>
-<div id="loading" class="loading">…</div>
+<div id="adLoading" class="adload hidden"><div class="spin"></div><b id="adLoadingText"></b><button id="adLoadingCancel" class="btn"></button></div>
+<div id="loading" class="loading"><div class="ld-text" id="loadingText">…</div></div>
 
 <script src="config.js"></script>
 <script type="module" src="js/main.js"></script>

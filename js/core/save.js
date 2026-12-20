@@ -1,12 +1,13 @@
 // 存檔（localStorage）。純函式部分可在 Node 測。
 import { HEROES, UPGRADES, upCost, heroOf } from './rules.js';
 import { latestNewsId } from './news.js';
+import { normalizeShop, mergeShop } from './shop.js';
 
 export const SAVE_KEY = 'foxrush.save.v1';
 
 export function newSave() {
   return { level: 1, jade: 0, hero: 'chili', heroes: ['chili'], up: { start: 0, power: 0, jade: 0 }, stars: {},
-    lang: '', music: true, sound: true, newsSeen: latestNewsId(), tut: false, runs: 0, at: 0 };   // 全新玩家不補看舊公告
+    lang: '', musicVol: 1, soundVol: 1, newsSeen: latestNewsId(), tut: false, runs: 0, at: 0, owned: {}, orders: [], trialCap: 0, xmasGot: [] };   // 全新玩家不補看舊公告
 }
 export function normalize(raw) {
   const d = newSave();
@@ -19,6 +20,13 @@ export function normalize(raw) {
   if (!s.heroes.includes(s.hero)) s.hero = 'chili';
   for (const k in UPGRADES) s.up[k] = Math.max(0, Math.min(UPGRADES[k].max, Math.floor(+s.up[k] || 0)));
   s.at = Math.max(0, +s.at || 0);
+  // 音量 0–1（舊存檔是開／關：關 → 0）
+  const vol = (v, old) => (v === undefined || v === null || v === '' || isNaN(+v) ? (old === false ? 0 : 1) : Math.max(0, Math.min(1, +v)));
+  s.musicVol = vol(raw.musicVol, raw.music); s.soundVol = vol(raw.soundVol, raw.sound);
+  delete s.music; delete s.sound;
+  // 聖誕祭每日紅包領過的日期（YYYY-MM-DD，留最近 14 筆）
+  s.xmasGot = Array.isArray(s.xmasGot) ? s.xmasGot.filter(x => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x)).slice(-14) : [];
+  normalizeShop(s);
   return s;
 }
 export function load(store) {
@@ -36,7 +44,9 @@ export function mergeSaves(a, b) {
   m.runs = Math.max(n.runs || 0, o.runs || 0);
   m.newsSeen = Math.max(n.newsSeen || 0, o.newsSeen || 0);
   m.tut = !!(n.tut || o.tut);
+  m.xmasGot = [...new Set([...(n.xmasGot || []), ...(o.xmasGot || [])])].sort();   // 兩台都領過的日期都算，不會重領
   m.at = Math.max(n.at || 0, o.at || 0);
+  mergeShop(m, n, o);
   return normalize(m);
 }
 export function persist(store, s) { try { store.setItem(SAVE_KEY, JSON.stringify(s)); } catch { /* 無痕模式之類，不存也能玩 */ } }

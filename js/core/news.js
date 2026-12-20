@@ -20,6 +20,16 @@ export const NEWS = [
       ja: ['新しい狐仙：金曜（追尾する飛剣、ボスへ +25%）、玄嶽（岩棘で横一列、衝突の被害 −30%）、朱綾（跳ねる鬼火、道じゅうの霊玉を吸い寄せる）、緋桜（舞う花びらが貫通、シールド 1 枚でスタート）。', '新ステージ：瀚海の流砂、雷沢、崑崙の墟、九天の雲闕、幽冥の黄泉、太初の庭。新しい異獣とボスも登場。', 'ステージごとに天気が付きました：花びら、雪、火の粉、流砂……'],
     },
   },
+  {
+    id: 3, date: '2026-12-20',
+    title: { 'zh-Hant': '雪夜聖誕祭（12/20–12/26）', 'zh-Hans': '雪夜圣诞祭（12/20–12/26）', en: 'Snowy Yule Fest (Dec 20–26)', ja: '雪夜のクリスマス祭（12/20〜12/26）' },
+    body: {
+      'zh-Hant': ['12/20 到 12/26 限定：路上飄雪，路邊掛起紅燈籠、立起覆雪松樹，狐仙和分身都戴上聖誕帽。', '寶甕變成禮物盒，打開一樣送分身。', '活動期間每天在主畫面領一次聖誕紅包：靈玉 +200（免費）。', '設定的音樂、音效改成音量拉桿（0–100%）。', '大幅改善手機上的流暢度。'],
+      'zh-Hans': ['12/20 到 12/26 限定：路上飘雪，路边挂起红灯笼、立起覆雪松树，狐仙和分身都戴上圣诞帽。', '宝瓮变成礼物盒，打开一样送分身。', '活动期间每天在主画面领一次圣诞红包：灵玉 +200（免费）。', '设置的音乐、音效改成音量滑杆（0–100%）。', '大幅改善手机上的流畅度。'],
+      en: ['Dec 20–26 only: snow on the road, red lanterns and snowy pine trees along the way, and Santa hats for your heroes and their pack.', 'Treasure urns turn into gift boxes — they still give you extra foxes.', 'Claim a free holiday gift on the home screen once a day during the event: +200 jade.', 'Music and sound settings are now volume sliders (0–100%).', 'Much smoother on phones.'],
+      ja: ['12/20〜12/26 限定：道に雪が舞い、赤い提灯と雪をかぶった松の木が並び、狐仙と分身がサンタ帽をかぶります。', '宝の甕がプレゼント箱に。開けると分身が増えるのは同じです。', '期間中は毎日 1 回、ホーム画面でクリスマスプレゼントを受け取れます：霊玉 +200（無料）。', '設定の音楽・効果音が音量スライダー（0〜100%）になりました。', 'スマホでの動作を大幅に軽量化しました。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);
