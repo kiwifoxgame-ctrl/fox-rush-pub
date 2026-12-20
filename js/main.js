@@ -30,7 +30,9 @@ snd.setMusicVol(TEST ? 0 : save.musicVol); snd.setSoundVol(TEST ? 0 : save.sound
 const USE_GL = glSupported() && !/[?&]gl=0\b/.test(location.search);
 let view = USE_GL ? new ViewGL($('cv')) : new View2D($('cv'));
 // 聖誕祭：本地時間 12/20–12/26 自動開；?xmas=1／?xmas=0 測試用強制開關
-const XMAS_ON = xmasOn(new Date(), Q.get('xmas'));
+const XMAS_TEST = DEV ? Q.get('xmas') : null;   // ?xmas=1／0 只在本機開發有效（公開網頁照日期）
+const XMAS_ON = xmasOn(new Date(), XMAS_TEST);
+const GIFT_ANY = XMAS_TEST === '1';
 view.setXmas(XMAS_ON);
 const cloud = createCloud({ store, base: window.FR_API || '', lang: getLang, slot: SLOT });
 /** 試玩上限是否生效：白名單帳號（伺服器 TRIAL_FULL）不受限 */
@@ -94,7 +96,7 @@ function refreshXmas() {
   if (!XMAS_ON) return;
   if (!xHome) { xHome = { lan: lantern(96), hat: hat(160) }; $('homeHat').src = xHome.hat.toDataURL(); }
   $('xmasTitle').textContent = t('xmasTitle');
-  const ready = giftReady(save), b = $('btnGift');
+  const ready = giftReady(save, new Date(), GIFT_ANY), b = $('btnGift');
   b.disabled = !ready; b.textContent = ready ? t('xmasGift', { n: XMAS.gift }) : t('xmasGot');
   placeHat();
 }
@@ -138,7 +140,7 @@ function drawXmasHome(now) {
   g.globalAlpha = 1;
 }
 $('btnGift').onclick = () => {
-  const n = claimGift(save); if (!n) return;
+  const n = claimGift(save, new Date(), GIFT_ANY); if (!n) return;
   commit(); snd.sfx('sfx_coin'); toast(t('xmasThanks', { n })); refreshHome();
 };
 
