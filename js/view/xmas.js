@@ -117,6 +117,45 @@ export function hat(S = 128) {
   });
 }
 
+/** 冬青枝（兩片墨綠鋸齒葉＋三顆紅果＋金鈴），掛在鳥居門正中，w:h = 1.4:1；中心是枝結 */
+export function holly(S = 128) {
+  return mk(Math.round(S * 1.4), S, (g, w, h) => {
+    const cx = w / 2, cy = h * 0.5;
+    const leaf = (ang) => {
+      g.save(); g.translate(cx, cy); g.rotate(ang);
+      const L = w * 0.42, W = h * 0.24;
+      const lg = g.createLinearGradient(0, -W, 0, W); lg.addColorStop(0, '#3f9a52'); lg.addColorStop(1, '#14552a');
+      g.fillStyle = lg; g.beginPath(); g.moveTo(0, 0);
+      for (let i = 1; i <= 4; i++) g.quadraticCurveTo(L * (i - 0.5) / 4, -W * (i % 2 ? 0.55 : 0.95), L * i / 4, -W * (i < 4 ? 0.7 : 0));
+      for (let i = 3; i >= 0; i--) g.quadraticCurveTo(L * (i + 0.5) / 4, W * (i % 2 ? 0.95 : 0.55), L * i / 4, i ? W * 0.7 : 0);
+      g.fill(); g.strokeStyle = 'rgba(200,240,190,.7)'; g.lineWidth = h * 0.025; g.beginPath(); g.moveTo(L * 0.08, 0); g.lineTo(L * 0.88, 0); g.stroke();
+      g.restore();
+    };
+    leaf(Math.PI + 0.38); leaf(-0.38);
+    // 金鈴（垂在枝結下）
+    const by = cy + h * 0.2, br = h * 0.15;
+    const bg = g.createRadialGradient(cx - br * 0.35, by - br * 0.3, br * 0.1, cx, by, br * 1.1); bg.addColorStop(0, '#fff2b0'); bg.addColorStop(0.5, '#f2b52a'); bg.addColorStop(1, '#9a5f08');
+    g.fillStyle = bg; g.beginPath(); g.arc(cx, by, br, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#7a4a06'; g.lineWidth = h * 0.025; g.beginPath(); g.moveTo(cx - br * 0.7, by + br * 0.15); g.lineTo(cx + br * 0.7, by + br * 0.15); g.stroke();
+    // 紅果
+    for (const [dx, dy] of [[-0.075, -0.06], [0.075, -0.06], [0, -0.17]]) {
+      const x = cx + dx * w, y = cy + dy * h, r = h * 0.1;
+      const rg = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r); rg.addColorStop(0, '#ff9a8a'); rg.addColorStop(0.45, '#e01f2b'); rg.addColorStop(1, '#7c0a14');
+      g.fillStyle = rg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+
+/** 鳥居頂積雪（橫條＋四團雪丘，下緣淡藍陰影），w:h = 4:1；GL 版拉伸貼在門頂 */
+export function snowcap(W = 256) {
+  return mk(W, W / 4, (g, w, h) => {
+    const sg = g.createLinearGradient(0, 0, 0, h); sg.addColorStop(0, '#ffffff'); sg.addColorStop(0.7, '#eef5ff'); sg.addColorStop(1, '#c9d8ee');
+    g.fillStyle = sg; g.beginPath(); g.roundRect(0, h * 0.42, w, h * 0.5, h * 0.22);
+    for (let q = 0; q < 4; q++) { const dx = (w * (q + 0.5)) / 4; g.moveTo(dx + w * 0.11, h * 0.5); g.ellipse(dx, h * 0.5, w * 0.11, h * 0.42, 0, Math.PI, 0); }
+    g.fill();
+  });
+}
+
 /**
  * 異獸與首領戴聖誕帽的位置（聖誕祭）。每隻的頭不一定在圖框正上方，逐隻對位：
  * [帽子中心 x（圖框寬的比例）, 帽沿 y（從圖框頂往下的比例）, 帽高（圖框高的比例）, 傾斜（弧度）]；null = 不戴。

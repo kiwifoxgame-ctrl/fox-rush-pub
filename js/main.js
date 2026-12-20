@@ -56,7 +56,7 @@ const iap = createIap({ cloud, onGrant: grant, onError: e => toast(errText(e)) }
 let shopOpen = false, adStartBonus = 0, lastRes = null;
 if (TRIAL && !save.trialCap) { ensureTrialCap(save); commit(); }   // 試玩上限第一次生效：老玩家依目前進度往上調
 
-let run = null, paused = false, bot = Q.has('bot'), targetX = 0, acc = 0, last = 0, selLevel = save.level, mode = 'home', endT = 0;
+let run = null, paused = false, bot = DEV && Q.has('bot'), targetX = 0, acc = 0, last = 0, selLevel = save.level, mode = 'home', endT = 0;
 const keys = {};
 
 // ---------- 主畫面 ----------
@@ -200,8 +200,10 @@ function doRevive() {
 }
 /** 一局真的結束：結算、存檔、顯示結果 */
 function finishRun(delay) {
-  const res = settle(run);
-  applyResult(save, run.level, res); commit();
+  let res = settle(run);
+  // 反饋 #31：公開網頁版用 __fox 機器人／快轉打的局只顯示結果，不給靈玉、不推進關卡（線上檢查仍可跑）
+  if (run.assisted && !DEV) res = { ...res, jade: 0, picked: 0, bonus: 0, assisted: true };
+  else { applyResult(save, run.level, res); commit(); }
   snd.play(''); snd.sfx(res.win ? 'sfx_win' : 'sfx_lose');
   setTimeout(() => { if (run && mode === 'run') showResult(res); }, delay);
 }
@@ -334,11 +336,12 @@ function showResult(res) {
     <div class="rrow"><span>${t('r_count')}</span><b>${res.count}</b></div>
     <div class="rrow"><span>${t('r_kills')}</span><b>${res.kills}</b></div>
     <div class="rrow"><span>${t('r_jade')}</span><b>${price('+' + res.jade)}</b></div>
+    ${res.assisted ? `<div class="rnote assist">${t('r_assisted')}</div>` : ''}
     ${!res.win && res.picked > res.jade ? `<div class="rnote">${t('r_jadeHalf', { n: res.picked })}</div>` : ''}
     ${dbl}
     ${res.win ? '' : `<div class="tip">${t('loseTip')}</div>`}
     <div class="foot"><button class="btn alt" data-act="home">${t('home')}</button>
-    <button class="btn" data-act="${res.win ? 'next' : 'retry'}" data-lv="${res.win ? lv + 1 : lv}">${t(res.win ? 'next' : 'retry')}</button></div>`);
+    <button class="btn" data-act="${res.win && !res.assisted ? 'next' : 'retry'}" data-lv="${res.win && !res.assisted ? lv + 1 : lv}">${t(res.win && !res.assisted ? 'next' : 'retry')}</button></div>`);
 }
 
 $('modal').addEventListener('click', e => {
@@ -476,6 +479,7 @@ function tick(now) {
     while (acc >= DT) {
       acc -= DT;
       if (run.phase === 'run' || run.phase === 'boss') {
+        if (bot && !DEV) run.assisted = true;
         step(run, bot ? botTarget(run) : targetX);
         if (run.events.length) {
           for (const e of run.events) {
@@ -523,7 +527,9 @@ const FOX_TEST = {
   /** 快轉 n 格（不等畫面），自動測試用 */
   ff(n, useBot = true) { for (let i = 0; i < n && run && (run.phase === 'run' || run.phase === 'boss'); i++) { step(run, useBot ? botTarget(run) : targetX); view.onEvents(run, run.events, () => {}); run.events.length = 0; } return run && run.phase; },
 };
-window.__fox = DEV ? FOX_TEST : Object.freeze({ get mode() { return mode; }, setBot: FOX_TEST.setBot, ff: FOX_TEST.ff });
+const markAssist = () => { if (run) run.assisted = true; };
+window.__fox = DEV ? FOX_TEST : Object.freeze({ get mode() { return mode; },
+  setBot(v) { if (v) markAssist(); bot = !!v; }, ff(n, useBot = true) { markAssist(); return FOX_TEST.ff(n, useBot); } });
 
 // 啟動載入畫面：公司標誌＋免責聲明，至少顯示 1 秒（自動測試不等）
 // 啟動品牌畫面只在 APP（或 ?brand=1）：標誌用 JS 建立，網頁版完全不下載；至少顯示 1 秒（自動測試不等）。網頁版維持簡單的載入畫面

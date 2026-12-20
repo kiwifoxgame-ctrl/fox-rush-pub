@@ -99,6 +99,8 @@ export const DICT = {
   next: ['下一關', '下一关', 'Next stage', '次へ'],
   retry: ['再試一次', '再试一次', 'Retry', 'リトライ'],
   home: ['回主畫面', '回主画面', 'Home', 'ホームへ'],
+  springGet: ['靈泉 分身 +{n}', '灵泉 分身 +{n}', 'Spirit Spring +{n}', '霊泉 分身 +{n}'],
+  r_assisted: ['自動遊玩／快轉的局不給靈玉、不推進關卡', '自动游玩／快转的局不给灵玉、不推进关卡', 'Auto-play / fast-forward runs give no jade or progress', '自動プレイ／早送りでは霊玉も進行も得られません'],
   r_jadeHalf: ['這局撿到 {n}，失敗只能帶回一半', '这局捡到 {n}，失败只能带回一半', 'Picked up {n} — defeat keeps only half', '拾った霊玉 {n}：失敗時は半分だけ獲得'],
   loseTip: ['回主畫面強化一下再來', '回主画面强化一下再来', 'Try some upgrades first', '強化してから再挑戦しよう'],
 

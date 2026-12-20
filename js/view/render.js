@@ -4,7 +4,8 @@
 import { ROAD, squadR, heroOf, isGoodOp, laneOf } from '../core/rules.js';
 import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
-import { lantern, tree, gift, hat, hatPlace } from './xmas.js';
+import { lantern, tree, gift, hat, holly, hatPlace } from './xmas.js';
+import { springPool, springBeam } from './spring.js';
 
 const PAL = {
   meadow:  { sky: ['#6fbdf5', '#dff4ff'], haze: '#d9f0dc', road: '#e9d8a8', orb: '#fff7c9', hill: '#7fb98a' },
@@ -101,7 +102,7 @@ export class View {
   /** 聖誕祭裝飾開關（main.js 依日期或 ?xmas= 設定）；素材第一次開時才畫成離屏圖 */
   setXmas(on) {
     this.xmas = !!on;
-    if (on && !this.xa) this.xa = { lan: lantern(), tree: tree(), gifts: [gift(0), gift(1), gift(2)], hat: hat() };
+    if (on && !this.xa) this.xa = { lan: lantern(), tree: tree(), gifts: [gift(0), gift(1), gift(2)], hat: hat(), holly: holly() };
   }
   /** 聖誕素材放進動態圖集（同一張貼圖、可合批）；圖集清掉時會自動重畫 */
   xr(name, flip = 0) {
@@ -256,6 +257,11 @@ export class View {
         this.floats.push({ str: t('shield'), col: '#9fe8ff', x: s.x, y: 3.2, z: s.z, life: 1.1, big: 1 });
         this.fx.push({ k: 'ring', x: s.x, y: 0.9, z: s.z, life: 0.45, t0: 0.45, size: 5 }); sfx('sfx_freeze');
       } else if (e.e === 'chain') this.fx.push({ k: 'chain', x: e.x, y: 0.8, z: e.z, x2: e.x2, z2: e.z2, life: 0.16, t0: 0.16 });
+      else if (e.e === 'spring') {   // 靈泉：分身 +N
+        this.floats.push({ str: t('springGet', { n: e.n }), col: '#7dffd0', x: e.x, y: 2.4, z: e.z + 6, life: 1.1, big: 1 });
+        for (let i = 0; i < 6; i++) this.puff(e.x + (Math.random() - 0.5) * 1.4, 1 + Math.random(), e.z + 3, i % 2 ? 'jade' : 'spark', 0.6);   // 在隊伍前方一點，不要貼著鏡頭
+        sfx('sfx_bloom');
+      }
       else if (e.e === 'jade') sfx('sfx_coin');
       else if (e.e === 'shot') sfx(SHOT_SFX[e.w] || 'sfx_shot');
       else if (e.e === 'boss') sfx('sfx_boss');
@@ -302,6 +308,7 @@ export class View {
       else if (e.k === 'urn') { if (!e.dead) this.unitItem(e, 4, 1.3); }
       else if (e.k === 'jade') { if (!e.got) this.item(e.z, 5, e); }
       else if (e.k === 'lamp') { if (!e.dead) this.unitItem(e, 11, 0.9); }
+      else if (e.k === 'spring') { if (!e.got) this.item(e.z, 12, e); }
     }
     if (s.phase !== 'win') {
       const p = this.proj(s.boss.x, 0, s.boss.z);
@@ -363,6 +370,18 @@ export class View {
       }
       case 5: { const e = it.e, p = this.proj(e.x, 0.5 + Math.sin(this.time * 5 + e.z) * 0.15, e.z); if (p) this.spr('jade', p[0], p[1], p[2] * 0.7, 1); break; }
       case 6: this.boss(s); break;
+      case 12: {   // 靈泉（同 GL 版）
+        const e = it.e, p = this.proj(e.x, 0, e.z); if (!p) break;
+        const k = p[2], fade = Math.min(1, (s.z + FAR - e.z) / 15); if (k < 1.2 || fade <= 0) break;
+        if (!this.springC) this.springC = [springPool(), springBeam()];
+        const fp = this.dyn.get('spring', this.springC[0].width, this.springC[0].height, g => g.drawImage(this.springC[0], 0, 0));
+        const fb = this.dyn.get('sbeam', this.springC[1].width, this.springC[1].height, g => g.drawImage(this.springC[1], 0, 0));
+        this.A(fade); this.blit(this.dyn.c, fp, p[0], p[1], k * 0.83, 1, 0);
+        this.A(fade * (0.5 + 0.25 * Math.sin(this.time * 3 + e.z))); this.C('lighter'); this.blit(this.dyn.c, fb, p[0], p[1], k * 1.8, 0, 0); this.C('source-over');
+        this.A(fade); if (k > 6) this.text('+' + e.gift, p[0], p[1] - k * 1.05, k * 0.5, '#e9fff6', 'rgba(10,90,80,.9)');
+        this.A(1);
+        break;
+      }
       case 7: {
         const r = it.e; if (r) this.blit(this.dyn.c, r, it.x, it.y, it.s, 0, 0); else this.spr(it.b, it.x, it.y, it.s);
         if (this.xmas && it.s > 9) { const sd = it.a ? 1 : -1; this.blit(this.dyn.c, this.xr('hat', it.a), it.x + sd * it.s * 0.17, it.y - it.s * 0.64, it.s * 0.36, 0, sd * 0.25); }
@@ -591,6 +610,7 @@ export class View {
         g.fillStyle = '#f7fbff'; g.beginPath(); g.roundRect(x - k * 0.16, y - k * 0.4, w + k * 0.32, k * 0.13, k * 0.06);
         for (let q = 0; q < 4; q++) { const dx = x + (w * (q + 0.5)) / 4; g.moveTo(dx + k * 0.2, y - k * 0.4); g.ellipse(dx, y - k * 0.4, k * 0.2, k * 0.08, 0, Math.PI, 0); }
         g.fill();
+        this.blit(this.dyn.c, this.xr('holly'), x + w / 2, y + k * 0.3, k * 0.72, 0, 0);   // 正中冬青金鈴
       }
       const cx = x + w / 2, label = gateLabel(gt);
       const size = Math.min(k * 1.05, w * 1.7 / Math.max(2, label.length));

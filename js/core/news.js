@@ -50,6 +50,16 @@ export const NEWS = [
       ja: ['武器を最大レベル（Lv.6）にすると「覚醒」：ダメージさらに +15%、貫通 +1、弾が大きく金色に輝きます。', 'クリスマス祭の期間中（12/26 まで）、各ステージに浮かぶ福灯が 3 つ登場。撃ち破ると霊玉がもらえます（道をふさがず、分身も減りません）。'],
     },
   },
+  {
+    id: 6, date: '2026-12-21',
+    title: { 'zh-Hant': '靈泉湧現・鳥居掛冬青', 'zh-Hans': '灵泉涌现・鸟居挂冬青', en: 'Spirit Springs & holly gates', ja: '霊泉の湧出・鳥居に柊' },
+    body: {
+      'zh-Hant': ['新玩法「靈泉」：第 3 關起，每關路上有三汪青玉靈泉，移到那條道走進去，分身立刻增加。', '雪夜聖誕祭：鳥居門頂積雪，正中掛上冬青金鈴（活動到 12/26）。', '公開網頁版用自動遊玩或快轉打完的局不再給靈玉與關卡進度。'],
+      'zh-Hans': ['新玩法「灵泉」：第 3 关起，每关路上有三汪青玉灵泉，移到那条道走进去，分身立刻增加。', '雪夜圣诞祭：鸟居门顶积雪，正中挂上冬青金铃（活动到 12/26）。', '公开网页版用自动游玩或快转打完的局不再给灵玉与关卡进度。'],
+      en: ['New: Spirit Springs. From stage 3, three jade-green springs appear on the road each stage. Steer into that lane to gain foxes instantly.', 'Yule Fest: the torii gates now carry snow and a holly-and-bell charm (until Dec 26).', 'On the public web version, runs finished with auto-play or fast-forward no longer give jade or stage progress.'],
+      ja: ['新要素「霊泉」：ステージ 3 から、道に青玉色の霊泉が毎回 3 か所。その道に入ると分身がすぐ増えます。', '雪夜の聖誕祭：鳥居の上に雪、中央に柊と金の鈴（12/26 まで）。', '公開ウェブ版では、自動プレイや早送りで終えたプレイに霊玉とステージ進行が付かなくなりました。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

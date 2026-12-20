@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 3;
+export const SIM_VER = 4;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -26,6 +26,8 @@ export const MAX_WLV = 6;
 export const AWAKEN = { dmg: 1.15, pierce: 1 };
 // 聖誕祭福燈：活動期間每關三盞浮在路上，射破掉靈玉（不擋路、不扣分身；只給靈玉，不影響輸贏）
 export const LAMP = { segs: [1, 4, 7], hp: 0.35 };
+// 靈泉（第 6 輪）：第 3 關起，第 3、5、9 段中間（和福燈的 1、4、7 段錯開）某一條道上有一汪靈泉，走進去分身 +gift（gift ≈ 預期分身 × k）
+export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2 };
 
 export const HEROES = [
   { id: 'chili',     weapon: 'fire',    fox: 'fox_fire_0',    price: 0,    color: '#ff7a45' },
@@ -193,9 +195,10 @@ export function genLevel(level, opt = {}) {
   }
 
   let z = 30;
-  const lamps = [];
+  const lamps = [], springs = [];
   for (let i = 0; i < segs; i++, z += SEG) {
     if (opt.xmas && LAMP.segs.includes(i)) lamps.push({ z: z + SEG / 2, est, estW });
+    if (level >= SPRING.from && SPRING.segs.includes(i)) springs.push({ z: z + SEG / 2, est });
     const m = i % 6;
     if (i === 0) gateRow(z, 'easy');
     else if (level === 1) { m % 2 ? foeRow(z) : gateRow(z, i < 5 ? 'easy' : 'tricky'); }
@@ -211,6 +214,9 @@ export function genLevel(level, opt = {}) {
     const hp = Math.max(4, Math.pow(L.est, 0.85) * 3.33 * wMul(L.estW) * LAMP.hp);
     ents.push({ k: 'lamp', z: L.z, x: -2 + Math.floor(rl() * 3) * 2, hp, hpMax: hp, r: 0.6, v: 6 + level, dead: false });
   }
+  // 靈泉也用另一條亂數（原本關卡排法不變）
+  const rs = rng32(level * 15485863 + 29);
+  for (const W of springs) ents.push({ k: 'spring', z: W.z, x: -2 + Math.floor(rs() * 3) * 2, gift: Math.max(SPRING.min, Math.round(W.est * SPRING.k)), got: false });
   const length = z + 10;
   const bossHp = Math.pow(est, 0.85) * 3.33 * wMul(estW) * H * (7 + Math.min(level, 40) * 0.2);
   ents.sort((a, b) => a.z - b.z);
@@ -433,6 +439,11 @@ export function step(s, targetX) {
       }
     } else if (e.k === 'urn') {
       if (!e.dead && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R) { e.dead = true; s.events.push({ e: 'urnmiss', x: e.x, z: e.z }); }
+    } else if (e.k === 'spring') {
+      if (!e.got && Math.abs(e.z - s.z) < 0.9 && Math.abs(e.x - s.x) < 0.75 + R * 0.4) {
+        e.got = true; s.count += e.gift; s.springs = (s.springs || 0) + 1;
+        s.events.push({ e: 'spring', x: e.x, z: e.z, n: e.gift });
+      }
     } else if (e.k === 'jade') {
       if (!e.got && Math.abs(e.z - s.z) < 0.8 && Math.abs(e.x - s.x) < R + 0.6 + s.magnet) {
         e.got = true;
@@ -473,7 +484,7 @@ export function botTarget(s) {
     }
     return B.x;
   }
-  let gate = null, foe = null, rock = null, jade = null, urn = null;
+  let gate = null, foe = null, rock = null, jade = null, urn = null, spring = null;
   for (let i = s.head; i < s.ents.length; i++) {
     const e = s.ents[i], d = e.z - s.z;
     if (d < -0.5) continue;
@@ -483,13 +494,14 @@ export function botTarget(s) {
     else if (e.k === 'urn' && !e.dead && !urn) urn = e;
     else if (e.k === 'rock' && !e.hit && d < 9 && (!rock || Math.abs(e.x - s.x) < Math.abs(rock.x - s.x)) && (!rock || e.z === rock.z)) rock = e;
     else if (e.k === 'jade' && !e.got && !jade) jade = e;
+    else if (e.k === 'spring' && !e.got && !spring) spring = e;
   }
   if (rock) {
     const blocked = s.ents.filter(e => e.k === 'rock' && e.z === rock.z).map(e => laneOf(e.x));
     const free = [0, 1, 2].filter(i => !blocked.includes(i));
     if (free.length) return laneX(free.reduce((a, b) => (Math.abs(laneX(b) - s.x) < Math.abs(laneX(a) - s.x) ? b : a)));
   }
-  const first = [gate, foe, urn, jade].filter(Boolean).sort((a, b) => a.z - b.z)[0];
+  const first = [gate, foe, urn, spring, jade].filter(Boolean).sort((a, b) => a.z - b.z)[0];
   if (gate && (first === gate || gate.z - s.z < 7)) {
     let best = null, bv = -1;
     for (const g of gate.gates) {

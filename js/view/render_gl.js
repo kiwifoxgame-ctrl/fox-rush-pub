@@ -5,7 +5,8 @@
 import { ROAD, heroOf, isGoodOp, laneOf } from '../core/rules.js';
 import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
-import { lantern, tree, gift, hat, hatPlace } from './xmas.js';
+import { lantern, tree, gift, hat, holly, snowcap, hatPlace } from './xmas.js';
+import { springPool, springBeam } from './spring.js';
 import { PAL, AMB, XSNOW, GATE_COL, SHOT_SPR, SHOT_ROT, SHOT_SFX, FONT, MAX_SHOWN, CAM_H, D0, FAR, loadImage, hash, gateLabel } from './render.js';
 import { Application, Container, Sprite, Texture, Rectangle, Graphics, MeshSimple, BitmapText } from '../lib/pixi.min.js';
 
@@ -180,7 +181,7 @@ export class View {
   xtex(name) {
     if (!this.xt) {
       const gs = [gift(0), gift(1), gift(2)];
-      this.xt = { lan: Texture.from(lantern()), tree: Texture.from(tree()), hat: Texture.from(hat()), gift0: Texture.from(gs[0]), gift1: Texture.from(gs[1]), gift2: Texture.from(gs[2]) };
+      this.xt = { lan: Texture.from(lantern()), tree: Texture.from(tree()), hat: Texture.from(hat()), gift0: Texture.from(gs[0]), gift1: Texture.from(gs[1]), gift2: Texture.from(gs[2]), holly: Texture.from(holly()), snow: Texture.from(snowcap()) };
     }
     return this.xt[name];
   }
@@ -245,6 +246,11 @@ export class View {
         this.floats.push({ str: t('shield'), col: '#9fe8ff', x: s.x, y: 3.2, z: s.z, life: 1.1, big: 1 });
         this.fx.push({ k: 'ring', x: s.x, y: 0.9, z: s.z, life: 0.45, t0: 0.45, size: 5 }); sfx('sfx_freeze');
       } else if (e.e === 'chain') this.fx.push({ k: 'chain', x: e.x, y: 0.8, z: e.z, x2: e.x2, z2: e.z2, life: 0.16, t0: 0.16 });
+      else if (e.e === 'spring') {   // 靈泉：分身 +N
+        this.floats.push({ str: t('springGet', { n: e.n }), col: '#7dffd0', x: e.x, y: 2.4, z: e.z + 6, life: 1.1, big: 1 });
+        for (let i = 0; i < 6; i++) this.puff(e.x + (Math.random() - 0.5) * 1.4, 1 + Math.random(), e.z + 3, i % 2 ? 'jade' : 'spark', 0.6);   // 在隊伍前方一點，不要貼著鏡頭
+        sfx('sfx_bloom');
+      }
       else if (e.e === 'jade') sfx('sfx_coin');
       else if (e.e === 'shot') sfx(SHOT_SFX[e.w] || 'sfx_shot');
       else if (e.e === 'boss') sfx('sfx_boss');
@@ -287,6 +293,7 @@ export class View {
       else if (e.k === 'urn') { if (!e.dead) this.unitItem(e, 4, 1.3, shadows); }
       else if (e.k === 'jade') { if (!e.got) this.item(e.z, 5, e); }
       else if (e.k === 'lamp') { if (!e.dead) this.unitItem(e, 11, 0.9, shadows); }
+      else if (e.k === 'spring') { if (!e.got) this.item(e.z, 12, e); }
     }
     if (s.phase !== 'win') { const p = this.proj(s.boss.x, 0, s.boss.z); if (p) { shadows.push(p[0], p[1] + p[2] * 0.2, p[2] * 1.4, 0); this.item(s.boss.z, 6, null); } }
     this.squad(s, dt, shadows);
@@ -333,6 +340,15 @@ export class View {
       }
       case 5: { const e = it.e, p = this.proj(e.x, 0.5 + Math.sin(this.time * 5 + e.z) * 0.15, e.z); if (p) this.spr('jade', p[0], p[1], p[2] * 0.7, 1); break; }
       case 6: this.boss(s); break;
+      case 12: {   // 靈泉：路面上一汪青玉泉＋光柱＋「+N」
+        const e = it.e, p = this.proj(e.x, 0, e.z); if (!p) break;
+        const k = p[2], fade = Math.min(1, (s.z + FAR - e.z) / 15); if (k < 1.2 || fade <= 0) break;
+        if (!this.tex.spring) { this.tex.spring = Texture.from(springPool()); this.tex.sbeam = Texture.from(springBeam()); }
+        this.sp(this.tex.spring, p[0], p[1], k * 2.5, k * 0.83, fade);
+        this.sp(this.tex.sbeam, p[0], p[1] - k * 0.9, k * 1.1, k * 1.8, fade * (0.5 + 0.25 * Math.sin(this.time * 3 + e.z)), 0, 'add');
+        if (k > 6) this.text('+' + e.gift, p[0], p[1] - k * 1.05, k * 0.5, '#e9fff6', 'rgba(10,90,80,.9)', fade);
+        break;
+      }
       case 7: {
         const tx = it.e, w = it.s * tx.frame.width / tx.frame.height;
         this.sp(tx, it.x, it.y - it.s / 2, it.a ? -w : w, it.s);
@@ -530,6 +546,10 @@ export class View {
       this.rect(x - k * 0.08, y - k * 0.22, w + k * 0.16, k * 0.24, c1, al);
       this.rect(x - k * 0.14, y - k * 0.3, w + k * 0.28, k * 0.1, c2, al);
       const cx = x + w / 2, label = gateLabel(gt);
+      if (this.xmas) {   // 聖誕祭：鳥居頂積雪＋正中冬青金鈴
+        this.sp(this.xtex('snow'), cx, y - k * 0.36, w + k * 0.34, k * 0.2, al);
+        this.xspr('holly', cx, y + k * 0.3, k * 0.72, 0, al);
+      }
       const size = Math.min(k * 1.05, w * 1.7 / Math.max(2, label.length));
       if (gt.need) {
         this.text('≥' + gt.need, cx, y + h * 0.26, Math.min(k * 0.72, w * 1.5 / (String(gt.need).length + 1)), '#fff', 'rgba(60,10,110,.9)', al);
