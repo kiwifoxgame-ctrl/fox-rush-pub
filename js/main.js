@@ -61,14 +61,16 @@ const price = n => `<span class="price"><b class="ico-jade"></b>${n}</span>`;
 const closeBtn = () => `<div class="foot"><button class="btn alt" data-act="close">${t('close')}</button></div>`;
 
 function showHeroes() {
-  openModal(`<h2>${t('heroes')}</h2>` + HEROES.map(h => {
+  const keep = modalOpen() && $('panel').querySelector('.list') ? $('panel').querySelector('.list').scrollTop : 0;  // 買完、換人後停在原處
+  openModal(`<h2>${t('heroes')}</h2><div class="list">` + HEROES.map(h => {
     const own = save.heroes.includes(h.id), on = save.hero === h.id;
     return `<div class="card ${on ? 'on' : ''}"><img src="img/hero_${h.id}.png" alt="">
       <div class="info"><b>${t('h_' + h.id)}</b><span>${t('weapon')}：${t('w_' + h.weapon)}（${t('wd_' + h.weapon)}）</span><span>${t('p_' + h.id)}</span></div>
       ${on ? `<button class="btn small alt" disabled>${t('selected')}</button>`
         : own ? `<button class="btn small alt" data-act="hero" data-id="${h.id}">${t('select')}</button>`
         : `<button class="btn small" data-act="buyhero" data-id="${h.id}">${price(h.price)}</button>`}</div>`;
-  }).join('') + closeBtn());
+  }).join('') + '</div>' + closeBtn());
+  $('panel').querySelector('.list').scrollTop = keep;
 }
 function showUpgrades() {
   const per = { start: 1, power: 6, jade: 8 };

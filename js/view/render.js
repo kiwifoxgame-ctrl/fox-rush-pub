@@ -9,10 +9,25 @@ const PAL = {
   snow:    { sky: ['#8db6e6', '#f3f8ff'], haze: '#eaf2fa', road: '#cfdcec', orb: '#ffffff', hill: '#b9cfe6' },
   volcano: { sky: ['#4a1c2b', '#f09458'], haze: '#c96a45', road: '#8a5a4a', orb: '#ffd27a', hill: '#5a2a2c' },
   sea:     { sky: ['#3f9bdc', '#d3f1ff'], haze: '#c9ecf8', road: '#ead9b0', orb: '#fffbe0', hill: '#5aa7c4' },
-  moon:    { sky: ['#15173f', '#6654a4'], haze: '#54488c', road: '#8f86c2', orb: '#fff6cf', hill: '#2c2a66' },
+  moon:    { sky: ['#15173f', '#6654a4'], haze: '#54488c', road: '#8f86c2', orb: '#fff6cf', hill: '#2c2a66', stars: 1 },
+  desert:  { sky: ['#e08a4a', '#ffe6b0'], haze: '#f3d9a4', road: '#e6c88a', orb: '#fff1c0', hill: '#c98f55' },
+  swamp:   { sky: ['#34525a', '#a9c7a0'], haze: '#9dbb98', road: '#8f9a72', orb: '#e6ffd0', hill: '#3f6652' },
+  kunlun:  { sky: ['#5f8fd6', '#eaf4ff'], haze: '#dfeaf6', road: '#c9d2dc', orb: '#ffffff', hill: '#8fa6c4' },
+  sky:     { sky: ['#3f7fe0', '#ffe9c9'], haze: '#ffe9d6', road: '#f2e6c9', orb: '#fff3b8', hill: '#e9d0e6' },
+  nether:  { sky: ['#170f2b', '#5a2f6a'], haze: '#4a2a5c', road: '#6d5a86', orb: '#c9b6ff', hill: '#2a173f', stars: 1 },
+  origin:  { sky: ['#0d1030', '#3a5bb0'], haze: '#3b4f9a', road: '#9fb0e6', orb: '#ffffff', hill: '#1b2260', stars: 1 },
+};
+// 場景的天氣粒子：[圖, 數量, 大小, 往下速度(負的往上), 橫向飄移, 疊加發光]
+const AMB = {
+  meadow: ['petal', 16, 0.022, 0.10, 0.05, 0], forest: ['leaf', 14, 0.026, 0.09, 0.07, 0], snow: ['fx_snow', 26, 0.02, 0.13, 0.04, 0],
+  volcano: ['fx_ember', 22, 0.02, -0.16, 0.03, 1], sea: ['fx_orb', 12, 0.012, -0.06, 0.02, 1], moon: ['spark', 16, 0.018, -0.03, 0.03, 1],
+  desert: ['fx_streak', 12, 0.006, 0.02, 0.55, 0], swamp: ['fx_orb', 16, 0.012, -0.04, 0.03, 1], kunlun: ['fx_snow', 30, 0.018, 0.16, 0.12, 0],
+  sky: ['fx_streak', 10, 0.008, 0.03, 0.4, 0], nether: ['fx_wisp', 14, 0.03, -0.07, 0.02, 1], origin: ['spark', 20, 0.012, -0.05, 0.02, 1],
 };
 const GATE_COL = { good: ['#2f9bff', '#bfe4ff'], bad: ['#ff4258', '#ffd0d6'], gold: ['#ffab1f', '#fff0c2'], thr: ['#a45cff', '#ecd9ff'] };
-const SHOT_SPR = { fire: 'fx_ember', frost: 'fx_snow', arrow: 'arrow_w', thunder: 'bolt' };
+const SHOT_SPR = { fire: 'fx_ember', frost: 'fx_snow', arrow: 'arrow_w', thunder: 'bolt', sword: 'sword', quake: 'rock', wisp: 'fx_wisp', petal: 'petal' };
+const SHOT_ROT = { arrow: 1, sword: 1 };   // 橫的圖，要轉成朝前
+const SHOT_SFX = { sword: 'sfx_swords', quake: 'sfx_quake' };   // 其他武器用通用的發射聲
 const FONT = '"Microsoft JhengHei","PingFang TC","Hiragino Sans","Noto Sans CJK TC","Noto Sans TC",sans-serif';
 const MAX_SHOWN = 60;
 const CAM_H = 5.2, D0 = 8.5, FAR = 120;
@@ -37,7 +52,7 @@ export function gateLabel(g) {
 export class View {
   constructor(canvas) {
     this.cv = canvas; this.g = canvas.getContext('2d');
-    this.atlas = null; this.ground = null; this.plant = null; this.pattern = null;
+    this.tints = {}; this.atlas = null; this.ground = null; this.plant = null; this.pattern = null;
     this.theme = ''; this.fx = []; this.floats = []; this.shake = 0; this.flash = 0; this.strike = null;
     this.trail = []; this.shown = []; this.time = 0; this.camX = 0; this.lastCount = 0; this.pop = 0;
     this.resize();
@@ -75,14 +90,32 @@ export class View {
     const k = this.F / dd;
     return [this.W / 2 + (x - this.camX) * k, this.yh + (CAM_H - y) * k, k];
   }
+  /** 把圖集裡的一格轉色相後存起來（緋櫻的櫻色分身），回傳可以直接畫的 canvas */
+  hued(name, deg) {
+    const key = name + '@' + deg;
+    if (this.tints[key]) return this.tints[key];
+    const f = ATLAS[name], c = document.createElement('canvas'); c.width = f[2]; c.height = f[3];
+    const x = c.getContext('2d'); x.drawImage(this.atlas, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+    const im = x.getImageData(0, 0, f[2], f[3]), d = im.data, a = deg * Math.PI / 180, co = Math.cos(a), si = Math.sin(a);
+    // YIQ 空間旋轉色相
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      const y = 0.299 * r + 0.587 * g + 0.114 * b, ii = 0.596 * r - 0.274 * g - 0.322 * b, q = 0.211 * r - 0.523 * g + 0.312 * b;
+      const i2 = ii * co - q * si, q2 = ii * si + q * co;
+      d[i] = y + 0.956 * i2 + 0.621 * q2; d[i + 1] = y - 0.272 * i2 - 0.647 * q2; d[i + 2] = y - 1.106 * i2 + 1.703 * q2;
+    }
+    x.putImageData(im, 0, 0);
+    return (this.tints[key] = c);
+  }
   spr(name, sx, sy, h, o = {}) {
-    const f = ATLAS[name]; if (!f || !this.atlas) return;
+    const f0 = ATLAS[name]; if (!f0 || !this.atlas) return;
+    const src = o.hue ? this.hued(name, o.hue) : this.atlas, f = o.hue ? [0, 0, f0[2], f0[3]] : f0;
     const g = this.g, w = h * f[2] / f[3];
     if (o.alpha != null) g.globalAlpha = o.alpha;
     if (o.rot || o.flip) {
       g.save(); g.translate(sx, sy - (o.center ? 0 : h / 2)); if (o.rot) g.rotate(o.rot); if (o.flip) g.scale(-1, 1);
-      g.drawImage(this.atlas, f[0], f[1], f[2], f[3], -w / 2, -h / 2, w, h); g.restore();
-    } else g.drawImage(this.atlas, f[0], f[1], f[2], f[3], sx - w / 2, o.center ? sy - h / 2 : sy - h, w, h);
+      g.drawImage(src, f[0], f[1], f[2], f[3], -w / 2, -h / 2, w, h); g.restore();
+    } else g.drawImage(src, f[0], f[1], f[2], f[3], sx - w / 2, o.center ? sy - h / 2 : sy - h, w, h);
     if (o.alpha != null) g.globalAlpha = 1;
   }
   text(str, x, y, size, fill, stroke = 'rgba(40,20,10,.85)', align = 'center') {
@@ -110,8 +143,12 @@ export class View {
       else if (e.e === 'boom') this.fx.push({ k: 'ring', x: e.x, y: 0.2, z: e.z, life: 0.35, t0: 0.35, size: 3.4 });
       else if (e.e === 'hit') { if (Math.random() < 0.5) this.puff(e.x, 0.9, e.z, 'spark', 0.25); if (e.boss) sfx('sfx_hit'); }
       else if (e.e === 'urn') { this.fx.push({ k: 'burst', x: e.x, y: 0.7, z: e.z, life: 0.3, t0: 0.3, size: 2.4 }); sfx('sfx_bloom'); }
+      else if (e.e === 'shield') {
+        this.floats.push({ str: t('shield'), col: '#9fe8ff', x: s.x, y: 3.2, z: s.z, life: 1.1, big: 1 });
+        this.fx.push({ k: 'ring', x: s.x, y: 0.9, z: s.z, life: 0.45, t0: 0.45, size: 5 }); sfx('sfx_freeze');
+      } else if (e.e === 'chain') this.fx.push({ k: 'chain', x: e.x, y: 0.8, z: e.z, x2: e.x2, z2: e.z2, life: 0.16, t0: 0.16 });
       else if (e.e === 'jade') sfx('sfx_coin');
-      else if (e.e === 'shot') sfx('sfx_shot');
+      else if (e.e === 'shot') sfx(SHOT_SFX[e.w] || 'sfx_shot');
       else if (e.e === 'boss') sfx('sfx_boss');
       else if (e.e === 'strike') { this.strike = { lanes: e.lanes, life: 0.35 }; this.shake = 0.7; sfx('sfx_thunder'); }
       else if (e.e === 'bossdie') { for (let i = 0; i < 5; i++) this.fx.push({ k: 'burst', x: e.x + (Math.random() - 0.5) * 3, y: 1 + Math.random() * 3, z: e.z, life: 0.5 + i * 0.1, t0: 0.5 + i * 0.1, size: 4 }); sfx('sfx_clear'); }
@@ -155,6 +192,7 @@ export class View {
     for (const it of items) it[1]();
 
     this.fx = this.fx.filter(f => { f.life -= dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.vy -= 9 * dt; } return f.life > 0; });
+    this.ambient(s);
     this.floaters(dt); this.countPill(s); this.bossBar(s);
     if (this.strike) { this.strike.life -= dt; if (this.strike.life <= 0) this.strike = null; }
     if (this.flash > 0) {
@@ -174,12 +212,21 @@ export class View {
     gl.addColorStop(0, 'rgba(255,255,255,.55)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gl; g.fillRect(ox - r * 4, oy - r * 4, r * 8, r * 8);
     g.fillStyle = P.orb; g.beginPath(); g.arc(ox, oy, r, 0, 7); g.fill();
+    if (P.stars) {
+      g.fillStyle = '#fff';
+      for (let i = 0; i < 46; i++) {
+        const sx = ((hash(i * 3.7) * W - this.camX * 3) % W + W) % W, sy = hash(i * 8.3) * yh * 0.9, tw = 0.45 + 0.55 * Math.sin(this.time * (1 + hash(i) * 3) + i);
+        g.globalAlpha = 0.25 + 0.6 * tw; const r2 = (0.8 + hash(i * 1.9) * 1.4) * this.dpr;
+        g.fillRect(sx - r2 / 2, sy - r2 / 2, r2, r2);
+      }
+      g.globalAlpha = 1;
+    }
     // 雲
     g.fillStyle = '#fff';
     for (let i = 0; i < 6; i++) {
       const span = W + 400 * this.dpr, cx = ((hash(i * 5.3) * span + this.time * (4 + i) * this.dpr - this.camX * 14) % span + span) % span - 200 * this.dpr;
       const cy = yh * (0.14 + hash(i * 9.1) * 0.5), cw = H * (0.07 + hash(i * 2.7) * 0.06);
-      g.globalAlpha = 0.5;
+      g.globalAlpha = P.stars ? 0.16 : 0.5;
       g.beginPath();
       for (const [dx, dy, rr] of [[0, 0, 1], [-0.9, 0.18, 0.7], [0.95, 0.15, 0.75], [0.35, -0.35, 0.7], [-0.4, -0.25, 0.6]]) { const ex = cx + dx * cw, ey = cy + dy * cw * 0.6; g.moveTo(ex + cw * rr, ey); g.ellipse(ex, ey, cw * rr, cw * rr * 0.5, 0, 0, 7); }
       g.fill();
@@ -196,6 +243,22 @@ export class View {
       g.lineTo(W + 40, yh + 2); g.fill();
     }
     g.globalAlpha = 1;
+  }
+
+  /** 場景的天氣粒子（畫面座標、純用時間算位置，不存狀態） */
+  ambient(s) {
+    const A = AMB[s.theme]; if (!A) return;
+    const g = this.g, W = this.W, H = this.H, [spr, n, size, vy, vx, add] = A;
+    if (add) g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n; i++) {
+      const sp = 0.6 + hash(i * 4.1) * 0.8, ph = hash(i * 7.7);
+      let u = (ph + this.time * vy * sp) % 1; if (u < 0) u += 1;
+      let v = (hash(i * 2.3) + this.time * vx * sp + Math.sin(this.time * 0.8 + i) * 0.02 - this.camX * 0.02) % 1; if (v < 0) v += 1;
+      const depth = 0.6 + hash(i * 5.9) * 0.9, h = H * size * depth * (spr === 'fx_streak' ? 1 : 1);
+      const al = Math.min(1, Math.min(u, 1 - u) * 6) * (add ? 0.75 : 0.85) * (0.6 + 0.4 * Math.sin(this.time * 2 + i * 1.3) * (add ? 1 : 0) + (add ? 0 : 0.4));
+      this.spr(spr, v * (W + 60) - 30, u * (H + 40) - 20, h, { center: 1, alpha: Math.max(0, Math.min(1, al)), rot: spr === 'petal' || spr === 'leaf' ? this.time * (1 + sp) + i : 0 });
+    }
+    g.globalCompositeOperation = 'source-over';
   }
 
   floor(s, P) {
@@ -306,7 +369,7 @@ export class View {
         this.text('≥' + gt.need, cx, y + h * 0.26, Math.min(k * 0.72, w * 1.5 / (String(gt.need).length + 1)), '#fff', 'rgba(60,10,110,.9)');
         this.text(label, cx, y + h * 0.66, size * 0.8, '#fff3b0', 'rgba(60,10,110,.9)');
       } else if (gt.op === 'wpn') {
-        this.spr(SHOT_SPR[gt.val], cx, y + h * 0.34, k * 0.9, { center: 1, rot: gt.val === 'arrow' ? -Math.PI / 2 : 0 });
+        { const rot = SHOT_ROT[gt.val], f = ATLAS[SHOT_SPR[gt.val]]; this.spr(SHOT_SPR[gt.val], cx, y + h * 0.34, rot ? k * 0.9 * f[3] / f[2] * 1.6 : k * 0.9, { center: 1, rot: rot ? -Math.PI / 2 : 0 }); }
         this.text(label, cx, y + h * 0.74, Math.min(k * 0.55, w * 1.6 / Math.max(2, label.length)), '#fff', 'rgba(120,60,0,.9)');
       } else this.text(label, cx, y + h * 0.5, size, '#fff', kind === 'bad' ? 'rgba(130,0,25,.9)' : kind === 'gold' ? 'rgba(120,60,0,.9)' : 'rgba(0,50,130,.9)');
       g.globalAlpha = 1;
@@ -351,7 +414,7 @@ export class View {
       push(z, () => {
         const p = this.proj(Math.max(-ROAD - 0.4, Math.min(ROAD + 0.4, x)), 0, z); if (!p) return;
         this.spr('shadow', p[0], p[1] + p[2] * 0.07, p[2] * 0.2, { alpha: 0.4 });
-        this.spr(hero.fox, p[0], p[1] - p[2] * hop, p[2] * 0.8 * f.sc, { flip: i % 2 });
+        this.spr(hero.fox, p[0], p[1] - p[2] * hop, p[2] * 0.8 * f.sc, { flip: i % 2, hue: hero.foxHue });
       });
     }
     if (!dead) push(s.z - 0.5, () => {
@@ -380,15 +443,23 @@ export class View {
 
   shot(b) {
     const p = this.proj(b.x, 0.9, b.z); if (!p) return;
-    const g = this.g; g.globalCompositeOperation = b.w === 'arrow' ? 'source-over' : 'lighter';
-    const h = p[2] * (b.w === 'thunder' ? 1.5 : b.w === 'arrow' ? 0.34 : 0.75);
-    this.spr(SHOT_SPR[b.w], p[0], p[1], h, { center: 1, rot: b.w === 'arrow' ? -Math.PI / 2 + Math.atan2(b.vx, b.spd) : 0 });
+    const g = this.g, solid = SHOT_ROT[b.w] || b.w === 'quake' || b.w === 'petal';
+    g.globalCompositeOperation = solid ? 'source-over' : 'lighter';
+    const h = p[2] * (b.w === 'thunder' ? 1.5 : SHOT_ROT[b.w] ? 0.34 : b.w === 'quake' ? 1.1 : b.w === 'petal' ? 0.5 : 0.75);
+    if (b.w === 'quake') { for (const dx of [-0.8, 0, 0.8]) { const q = this.proj(b.x + dx, 0, b.z + Math.abs(dx) * 0.3); if (q) this.spr('rock', q[0], q[1], q[2] * (dx ? 0.7 : 1)); } }
+    else this.spr(SHOT_SPR[b.w], p[0], p[1], h, { center: 1, rot: SHOT_ROT[b.w] ? -Math.PI / 2 + Math.atan2(b.vx, b.spd) : b.w === 'petal' ? this.time * 9 + b.x0 : 0 });
     g.globalCompositeOperation = 'source-over';
   }
   effect(f) {
     const p = this.proj(f.x, f.y, f.z); if (!p) return;
     const u = f.life / f.t0;
-    if (f.k === 'p') this.spr(f.spr, p[0], p[1], p[2] * f.size, { center: 1, alpha: Math.min(1, u * 2) });
+    if (f.k === 'chain') {
+      const q = this.proj(f.x2, f.y, f.z2); if (!q) return;
+      const g = this.g; g.globalCompositeOperation = 'lighter'; g.globalAlpha = u;
+      g.strokeStyle = '#ffb36b'; g.lineWidth = Math.max(2, p[2] * 0.12); g.lineCap = 'round';
+      g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    } else if (f.k === 'p') this.spr(f.spr, p[0], p[1], p[2] * f.size, { center: 1, alpha: Math.min(1, u * 2) });
     else {
       this.g.globalCompositeOperation = 'lighter';
       this.spr(f.k === 'ring' ? 'fx_ring_s' : 'fx_burst', p[0], p[1], p[2] * f.size * (1.2 - u * 0.7), { center: 1, alpha: Math.min(1, u * 1.6) });

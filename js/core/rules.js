@@ -7,13 +7,18 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 1;
+export const SIM_VER = 2;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
   frost:   { dmg: 0.72, cd: 0.21, spd: 34, pierce: 1, aoe: 0,   fan: 0.13 },
   arrow:   { dmg: 0.62, cd: 0.30, spd: 48, pierce: 3, aoe: 0,   fan: 0 },
   thunder: { dmg: 2.2,  cd: 0.80, spd: 34, pierce: 1, aoe: 1.5, fan: 0 },
+  // home：每秒往最近目標橫移的量；wide：加寬的命中範圍；chain：彈到旁邊一隻的傷害比例；wave：左右擺盪的幅度
+  sword:   { dmg: 0.85, cd: 0.30, spd: 40, pierce: 1, aoe: 0,   fan: 0, home: 9 },
+  quake:   { dmg: 0.8,  cd: 0.42, spd: 26, pierce: 99, aoe: 0,  fan: 0, wide: 0.9, range: 14 },
+  wisp:    { dmg: 0.9,  cd: 0.30, spd: 36, pierce: 1, aoe: 0,   fan: 0, chain: 0.6 },
+  petal:   { dmg: 0.62, cd: 0.26, spd: 30, pierce: 2, aoe: 0,   fan: 0, wave: 1.1 },
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 export const MAX_WLV = 6;
@@ -23,6 +28,10 @@ export const HEROES = [
   { id: 'shuanghua', weapon: 'frost',   fox: 'fox_water_0',   price: 300,  color: '#69c0ff' },
   { id: 'yuxian',    weapon: 'arrow',   fox: 'fox_wood_0',    price: 800,  color: '#5fb8c9' },
   { id: 'xinglan',   weapon: 'thunder', fox: 'fox_thunder_0', price: 1500, color: '#a68be0' },
+  { id: 'jinyao',    weapon: 'sword',   fox: 'fox_metal_0',   price: 2500, color: '#ffd666' },
+  { id: 'xuanyue',   weapon: 'quake',   fox: 'fox_earth_0',   price: 3500, color: '#d4a373' },
+  { id: 'zhuling',   weapon: 'wisp',    fox: 'fox_shadow_0',  price: 5000, color: '#ff8f5a' },
+  { id: 'feiying',   weapon: 'petal',   fox: 'fox_fire_0',    price: 7000, color: '#e0526e', foxHue: 35 },   // 分身是把火狐轉成櫻色（YIQ 色相 +35°）
 ];
 export const heroOf = id => HEROES.find(h => h.id === id) || HEROES[0];
 
@@ -33,7 +42,7 @@ export const UPGRADES = {
 };
 export const upCost = (id, lv) => Math.round(UPGRADES[id].base * Math.pow(UPGRADES[id].grow, lv) / 5) * 5;
 
-export const THEMES = ['meadow', 'forest', 'snow', 'volcano', 'sea', 'moon'];
+export const THEMES = ['meadow', 'forest', 'snow', 'volcano', 'sea', 'moon', 'desert', 'swamp', 'kunlun', 'sky', 'nether', 'origin'];
 export const themeOf = level => THEMES[Math.floor((level - 1) / 3) % THEMES.length];
 
 const FOES = {
@@ -43,9 +52,16 @@ const FOES = {
   volcano: ['e_huoshu', 'e_imp', 'e_wisp', 'e_tortoise'],
   sea:     ['e_jiao', 'e_ao', 'e_chiru', 'e_lizard'],
   moon:    ['e_raven', 'e_shade', 'e_xuanbao', 'e_bonelord'],
+  desert:  ['e_tulou', 'e_zhukui', 'e_zheng', 'e_riwu'],
+  swamp:   ['e_wenyao', 'e_leigu', 'e_henggong', 'e_feiyi'],
+  kunlun:  ['e_gudiao', 'e_zhujian', 'e_sentinel', 'e_kaiming'],
+  sky:     ['e_yingzhao', 'e_fuyou', 'e_fuyouzi', 'e_dangkang'],
+  nether:  ['e_wuwei', 'e_tubo', 'e_ghost', 'e_shade'],
+  origin:  ['e_taichu', 'e_shiling', 'e_wangxi', 'e_wisp'],
 };
 const BOSSES = ['e_fengxi', 'e_luwu', 'e_taowu', 'e_bifang', 'e_xiangliu', 'e_hundun',
-  'e_qiongqi', 'e_taotie', 'e_jiuying', 'e_zhulong', 'e_jiufeng', 'e_kui'];
+  'e_qiongqi', 'e_taotie', 'e_jiuying', 'e_zhulong', 'e_jiufeng', 'e_kui',
+  'e_dafeng', 'e_gonggong', 'e_jin', 'e_jinwu', 'e_kunpeng', 'e_siying', 'e_xiushe', 'e_zaochi'];
 export const bossSprite = level => BOSSES[(level - 1) % BOSSES.length];
 
 export function rng32(seed) {
@@ -202,6 +218,10 @@ export function createRun(level, opt = {}) {
     wpn: hero.weapon, wlv: hero.id === 'xinglan' ? 2 : 1, cd: 0.4,
     powMul: 1 + 0.06 * (up.power || 0), jadeMul: (1 + 0.08 * (up.jade || 0)) * (hero.id === 'yuxian' ? 1.2 : 1),
     guard: hero.id === 'shuanghua' ? 0.75 : 1,
+    bossMul: hero.id === 'jinyao' ? 1.25 : 1,          // 對首領的傷害
+    bump: hero.id === 'xuanyue' ? 0.7 : 1,             // 撞上異獸、岩石的損失
+    magnet: hero.id === 'zhuling' ? 3 : 0,             // 靈玉拾取範圍
+    shield: hero.id === 'feiying' ? 1 : 0, volley: 0,  // 護盾：擋掉下一次損失（門的減除不算）
     ents: lv.ents, head: 0, shots: [], jade: 0, kills: 0,
     phase: 'run', boss: { ...lv.boss, hpMax: lv.boss.hp, x: 0, z: lv.length, r: 1.5, t: 0, next: 2.2, tele: null, n: 0 },
     events: [],
@@ -215,6 +235,7 @@ export const laneX = i => -2 + i * 2;
 function lose(s, n, why, x, z) {
   n = Math.min(s.count, Math.max(0, Math.round(n)));
   if (!n) return;
+  if (s.shield > 0 && why !== 'gate') { s.shield--; s.events.push({ e: 'shield', why, x: x ?? s.x, z: z ?? s.z }); return; }
   s.count -= n;
   s.events.push({ e: 'loss', n, why, x: x ?? s.x, z: z ?? s.z });
   if (s.count <= 0) { s.phase = 'lose'; s.events.push({ e: 'lose' }); }
@@ -223,7 +244,7 @@ function lose(s, n, why, x, z) {
 function damage(s, e, dmg, isBoss) {
   if (isBoss) {
     if (s.boss.hp <= 0) return;
-    s.boss.hp -= dmg;
+    s.boss.hp -= dmg * s.bossMul;
     if (s.boss.hp <= 0) {
       s.boss.hp = 0; s.phase = 'win'; s.kills++;
       s.jade += Math.round((10 + s.level * 6) * s.jadeMul);
@@ -251,10 +272,13 @@ function fire(s) {
   const n = Math.max(1, Math.min(8, Math.ceil(Math.sqrt(s.count))));
   const total = W.dmg * wMul(s.wlv) * s.powMul * Math.pow(s.count, 0.85);
   const R = squadR(s.count);
+  s.volley++;
   for (let i = 0; i < n; i++) {
     const f = n === 1 ? 0 : i / (n - 1) * 2 - 1;
-    s.shots.push({ x: s.x + f * R * 0.8, z: s.z + 0.6, vx: f * W.fan * W.spd, spd: W.spd,
-      dmg: total / n, pierce: W.pierce, aoe: W.aoe, z0: s.z, w: s.wpn, hitIds: null });
+    const b = { x: s.x + f * R * 0.8, z: s.z + 0.6, vx: f * W.fan * W.spd, spd: W.spd,
+      dmg: total / n, pierce: W.pierce, aoe: W.aoe, z0: s.z, w: s.wpn, hitIds: null };
+    if (W.wave) { b.x0 = b.x; b.ph = (s.volley % 2 ? 0 : Math.PI) + i * 0.9; }
+    s.shots.push(b);
   }
   s.events.push({ e: 'shot', w: s.wpn });
 }
@@ -262,13 +286,25 @@ function fire(s) {
 function stepShots(s) {
   const B = s.boss, out = [];
   for (const b of s.shots) {
+    const W = WEAPONS[b.w], wide = W.wide || 0;
     b.z += b.spd * DT; b.x += b.vx * DT;
-    let alive = b.z - b.z0 < SHOT_RANGE && Math.abs(b.x) < ROAD + 1;
+    if (W.wave) b.x = b.x0 + W.wave * Math.sin((b.z - b.z0) * 0.5 + b.ph);
+    if (W.home) {
+      // 飛劍：往前方最近的目標靠過去
+      let tx = null;
+      if (s.phase === 'boss') tx = B.x;
+      else for (let i = s.head; i < s.ents.length && s.ents[i].z < b.z + 16; i++) {
+        const e = s.ents[i];
+        if ((e.k === 'foe' || e.k === 'urn') && !e.dead && e.z > b.z - 0.3 && (tx === null || Math.abs(e.x - b.x) < Math.abs(tx - b.x))) tx = e.x;
+      }
+      if (tx !== null) { const d = tx - b.x, m = W.home * DT; b.x += Math.abs(d) <= m ? d : Math.sign(d) * m; }
+    }
+    let alive = b.z - b.z0 < (W.range || SHOT_RANGE) && Math.abs(b.x) < ROAD + 1;
     for (let i = s.head; alive && i < s.ents.length; i++) {
       const e = s.ents[i];
       if (e.z > b.z + 1) break;
       if ((e.k !== 'foe' && e.k !== 'urn') || e.dead) continue;
-      if (Math.abs(e.z - b.z) > 0.7 || Math.abs(e.x - b.x) > e.r + 0.15) continue;
+      if (Math.abs(e.z - b.z) > 0.7 || Math.abs(e.x - b.x) > e.r + 0.15 + wide) continue;
       if (b.hitIds && b.hitIds.includes(e)) continue;
       if (b.aoe) {
         for (let j = s.head; j < s.ents.length && s.ents[j].z < b.z + b.aoe + 1; j++) {
@@ -276,11 +312,24 @@ function stepShots(s) {
           if ((o.k === 'foe' || o.k === 'urn') && !o.dead && Math.hypot(o.x - e.x, o.z - e.z) <= b.aoe) damage(s, o, b.dmg);
         }
         s.events.push({ e: 'boom', x: e.x, z: e.z });
-      } else damage(s, e, b.dmg);
-      s.events.push({ e: 'hit', x: b.x, z: b.z, w: b.w });
+      } else {
+        damage(s, e, b.dmg);
+        if (W.chain) {
+          // 鬼火：彈到旁邊最近的一隻
+          let o = null, od = 3.4;
+          for (let j = s.head; j < s.ents.length && s.ents[j].z < e.z + 3.5; j++) {
+            const c = s.ents[j];
+            if (c === e || (c.k !== 'foe' && c.k !== 'urn') || c.dead) continue;
+            const d = Math.hypot(c.x - e.x, c.z - e.z);
+            if (d < od) { od = d; o = c; }
+          }
+          if (o) { s.events.push({ e: 'chain', x: e.x, z: e.z, x2: o.x, z2: o.z }); damage(s, o, b.dmg * W.chain); }
+        }
+      }
+      s.events.push({ e: 'hit', x: e.x, z: e.z, w: b.w });
       if (--b.pierce <= 0) alive = false; else (b.hitIds || (b.hitIds = [])).push(e);
     }
-    if (alive && s.phase === 'boss' && Math.abs(B.z - b.z) < 0.8 && Math.abs(B.x - b.x) < B.r) {
+    if (alive && s.phase === 'boss' && Math.abs(B.z - b.z) < 0.8 && Math.abs(B.x - b.x) < B.r + wide) {
       damage(s, null, b.dmg, true);
       s.events.push({ e: 'hit', x: b.x, z: b.z, w: b.w, boss: true });
       alive = false;
@@ -352,17 +401,17 @@ export function step(s, targetX) {
     } else if (e.k === 'foe') {
       if (!e.dead && Math.abs(e.z - s.z) < 0.7 && Math.abs(e.x - s.x) < e.r + R) {
         e.dead = true;
-        lose(s, Math.ceil(e.pow * e.hp / e.hpMax), 'foe', e.x, e.z);
+        lose(s, Math.ceil(e.pow * e.hp / e.hpMax * s.bump), 'foe', e.x, e.z);
       }
     } else if (e.k === 'rock') {
       if (!e.hit && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R * 0.6) {
         e.hit = true;
-        lose(s, Math.max(1, s.count * 0.2), 'rock', e.x, e.z);
+        lose(s, Math.max(1, s.count * 0.2 * s.bump), 'rock', e.x, e.z);
       }
     } else if (e.k === 'urn') {
       if (!e.dead && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R) { e.dead = true; s.events.push({ e: 'urnmiss', x: e.x, z: e.z }); }
     } else if (e.k === 'jade') {
-      if (!e.got && Math.abs(e.z - s.z) < 0.8 && Math.abs(e.x - s.x) < R + 0.6) {
+      if (!e.got && Math.abs(e.z - s.z) < 0.8 && Math.abs(e.x - s.x) < R + 0.6 + s.magnet) {
         e.got = true;
         const v = Math.max(1, Math.round(e.v * s.jadeMul));
         s.jade += v;

@@ -1,6 +1,6 @@
 // 音樂與音效（素材沿用 FoxSurvive 自製的 mp3）。瀏覽器要等第一次點擊後才能出聲。
-const GAP = { sfx_shot: 0.13, sfx_hit: 0.07, sfx_kill: 0.06, sfx_coin: 0.05, sfx_leak: 0.12 };
-const VOL = { sfx_shot: 0.18, sfx_hit: 0.35, sfx_kill: 0.4, sfx_coin: 0.45 };
+const GAP = { sfx_shot: 0.13, sfx_hit: 0.07, sfx_kill: 0.06, sfx_coin: 0.05, sfx_leak: 0.12, sfx_swords: 0.2, sfx_quake: 0.3 };
+const VOL = { sfx_shot: 0.18, sfx_hit: 0.35, sfx_kill: 0.4, sfx_coin: 0.45, sfx_swords: 0.18, sfx_quake: 0.22 };
 
 export class Sound {
   constructor() { this.music = true; this.sound = true; this.bgm = null; this.bgmName = ''; this.pool = {}; this.last = {}; this.unlocked = false; }
