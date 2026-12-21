@@ -271,6 +271,9 @@ export class View {
       else if (e.e === 'shot') sfx(SHOT_SFX[e.w] || 'sfx_shot');
       else if (e.e === 'boss') sfx('sfx_boss');
       else if (e.e === 'move') { this.floats.push({ str: t(e.move === 'orb' && this.xmas ? 'mv_snow' : 'mv_' + e.move), col: '#ffd28a', x: 0, y: 5.4, z: e.z, life: 1.4, big: 1 }); this.shake = Math.max(this.shake, 0.3); sfx('sfx_boss'); }
+      else if (e.e === 'call') {   // 喚妖群：每隻小妖落地處一圈妖光＋煙
+        for (const c of e.pos) { this.fx.push({ k: 'ring', x: c.x, y: 0.5, z: c.z, life: 0.5, t0: 0.5, size: 3 }); for (let i = 0; i < 4; i++) this.puff(c.x, 0.8, c.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.5); }
+      }
       else if (e.e === 'orbdie') {   // 妖珠（雪球）射破：碎光＋靈玉
         for (let i = 0; i < 12; i++) this.puff(e.x, 0.9, e.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.6);
         this.floats.push({ str: t('orbJade', { n: e.jade }), col: '#ffe08a', x: e.x, y: 2, z: e.z, life: 0.9 }); sfx('sfx_kill');

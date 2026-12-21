@@ -100,6 +100,16 @@ export const NEWS = [
       ja: ['ホーム画面の右側に「絵巻」が登場。十二の土地それぞれに一枚の絵と短い物語があり、赤璃が提灯を手に走る理由と、道中の出会いが描かれます。', '新しい土地に着くたびに一枚増えます。すでに訪れた土地の分はすぐ読めます。初めて読むと 1 枚につき霊玉 40（無料）。', '聖誕限定の絵巻「雪夜の贈り物」：12/26 までに開けば、その後もずっと残ります。', '雪夜の聖誕祭の期間中、ホーム画面の背景が雪夜の神社に変わります。', 'スマホを横向きにしたとき、ホーム画面のボタンが画面外にはみ出す問題を修正しました。'],
     },
   },
+  {
+    id: 11, date: '2026-12-22',
+    title: { 'zh-Hant': '首領第三招：喚妖群', 'zh-Hans': '首领第三招：唤妖群', en: 'New boss move: Minion Swarm', ja: 'ボスの新技：妖群召喚' },
+    body: {
+      'zh-Hant': ['首領學會第三招「喚妖群」：從身前喚出一排小妖朝隊伍走來，只留一條空道。', '鑽進空道就能閃過；射倒小妖也算擊殺、會掉靈玉。第 10 關起後面還跟著第二排，空道不在同一條。', '第 4 關起首領輪流使出連環雷、滾地妖珠與喚妖群。', '雪夜聖誕祭期間，被喚出的小妖也戴著紅帽，現身時捲起一陣雪。'],
+      'zh-Hans': ['首领学会第三招「唤妖群」：从身前唤出一排小妖朝队伍走来，只留一条空道。', '钻进空道就能闪过；射倒小妖也算击杀、会掉灵玉。第 10 关起后面还跟着第二排，空道不在同一条。', '第 4 关起首领轮流使出连环雷、滚地妖珠与唤妖群。', '雪夜圣诞祭期间，被唤出的小妖也戴着红帽，现身时卷起一阵雪。'],
+      en: ['Bosses learned a third move, Minion Swarm: a row of minions marches at your pack, leaving one lane open.', 'Slip into the open lane to dodge, or shoot them down for kills and jade. From stage 10 a second row follows, with its gap in a different lane.', 'From stage 4, bosses rotate between Chain Lightning, Rolling Orb and Minion Swarm.', 'During the Yule Fest, summoned minions wear red hats too and arrive in a swirl of snow.'],
+      ja: ['ボスが三つ目の技「妖群召喚」を覚えました。小妖の列が隊列に向かって歩いてきます。空いている道は一本だけ。', '空いた道に入ればかわせます。小妖を倒せば撃破数と霊玉に。ステージ 10 からは二列目も続き、空きの道は別の場所です。', 'ステージ 4 から、ボスは連環雷・転がる妖珠・妖群召喚を順番に使います。', '雪夜の聖誕祭の期間中は、呼び出された小妖も赤い帽子をかぶり、雪を巻き上げて現れます。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

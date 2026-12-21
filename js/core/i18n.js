@@ -84,6 +84,7 @@ export const DICT = {
   mv_sweep: ['連環雷！', '连环雷！', 'Chain Lightning!', '連環雷！'],
   mv_orb: ['滾地妖珠！', '滚地妖珠！', 'Rolling Orb!', '転がる妖珠！'],
   mv_snow: ['滾大雪球！', '滚大雪球！', 'Giant Snowball!', '大雪玉！'],
+  mv_call: ['喚妖群！', '唤妖群！', 'Minion Swarm!', '妖群召喚！'],
   orbJade: ['擊碎 靈玉 +{n}', '击碎 灵玉 +{n}', 'Smashed +{n} jade', '粉砕 霊玉 +{n}'],
   shield: ['護盾擋下！', '护盾挡下！', 'Shield!', 'シールド！'],
   awaken: ['{w} 覺醒！', '{w} 觉醒！', '{w} Awakened!', '{w} 覚醒！'],

@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 5;
+export const SIM_VER = 6;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -30,8 +30,10 @@ export const LAMP = { segs: [1, 4, 7], hp: 0.35 };
 export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2 };
 // 首領招式（第 7 輪）：第 4 關起，首領出手時招式和普通落雷交替，一開場（first 秒）就先出招。sweep 連環雷＝三條道照順序落雷（gap 秒一道）；
 // orb 滾地妖珠＝沿著道滾過來（第 10 關起兩顆），射破給靈玉、撞上損失 loss。拖過 rage 秒後只剩全場攻擊。
-export const BOSS_MOVES = ['sweep', 'orb'];
-export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbHp: 0.05, orbLoss: 0.18, rage: 24 };
+// call 喚妖群（第 11 輪）＝從首領身前喚出一排小妖（本場景的異獸），留一條空道，跟妖珠一樣朝隊伍走來；射倒算擊殺給靈玉，撞上照剩餘血量扣分身（每隻 callPow × 分身數）。
+// 第 10 關起後面再跟第二排（空道換一條）。
+export const BOSS_MOVES = ['sweep', 'orb', 'call'];
+export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbHp: 0.05, orbLoss: 0.18, rage: 24, callHp: 0.03, callPow: 0.08, callRow: 2.4 };
 // 每日試煉（第 9 輪）的規則，只在 createRun(level, { trial }) 時生效，一般關卡完全不變：
 // horde 獸潮＝每群異獸後面再跟一群；swift 疾風＝跑得更快、靈玉更多；tide 泉湧＝每段都有靈泉但異獸更硬；lone 孤膽＝分身少、武器高級；vault 寶庫＝滿路寶甕靈玉、首領更硬
 export const TRIALS = ['horde', 'swift', 'tide', 'lone', 'vault'];
@@ -409,7 +411,7 @@ function stepBoss(s) {
   const B = s.boss;
   B.t += DT;
   B.x = 1.5 * Math.sin(B.t * 0.9);
-  for (const e of s.ents) if (e.k === 'orb' && !e.dead) e.z -= MOVE.orbSpd * DT;
+  for (const e of s.ents) if ((e.k === 'orb' || e.call) && !e.dead) e.z -= MOVE.orbSpd * DT;   // 妖珠與喚出的小妖同速，ents 才維持照 z 排序
   if (B.tele) {
     // parts：還沒落下的雷，照時間先後；普通落雷只有一段，連環雷三段
     for (const p of B.tele.parts) p.t -= DT;
@@ -440,6 +442,22 @@ function stepBoss(s) {
       for (const l of ls) s.ents.push({ k: 'orb', z: B.z - 1.2, x: laneX(l), hp, hpMax: hp, r: 0.7, v: 4 + Math.floor(s.level / 2), dead: false });
       B.next = B.t + wait + 0.6;
       s.events.push({ e: 'move', move, x: B.x, z: B.z });
+      return;
+    }
+    if (move === 'call') {
+      const rows = s.level >= 10 ? 2 : 1, safe0 = Math.floor(r * 3), pos = [];
+      const hp = B.hpMax * MOVE.callHp, pow = Math.max(2, Math.round(s.count * MOVE.callPow));
+      const sprite = FOES[s.theme][s.level % FOES[s.theme].length];
+      for (let row = 0; row < rows; row++) {
+        const safe = (safe0 + row) % 3;
+        for (let l = 0; l < 3; l++) {
+          if (l === safe) continue;
+          const e = { k: 'foe', call: true, z: B.z - 1.2 + row * MOVE.callRow, x: laneX(l), hp, hpMax: hp, pow, r: 0.55, sprite, dead: false };
+          s.ents.push(e); pos.push({ x: e.x, z: e.z });
+        }
+      }
+      B.next = B.t + wait + 0.4 * rows;
+      s.events.push({ e: 'move', move, x: B.x, z: B.z }, { e: 'call', pos });
       return;
     }
     let lanes;
@@ -487,7 +505,7 @@ export function step(s, targetX) {
         s.events.push({ e: 'gate', op: g.op, val: g.val, repel: !!res.repel, good: !res.repel && res.count >= before, x: (g.x0 + g.x1) / 2, z: e.z });
       }
     } else if (e.k === 'foe') {
-      if (!e.dead && Math.abs(e.z - s.z) < 0.7 && Math.abs(e.x - s.x) < e.r + R) {
+      if (!e.dead && Math.abs(e.z - s.z) < 0.7 && Math.abs(e.x - s.x) < e.r + R * (e.call ? 0.5 : 1)) {   // 喚出的小妖排成一排、只留一條道，判定放窄，大隊伍也鑽得過空道
         e.dead = true;
         lose(s, Math.ceil(e.pow * e.hp / e.hpMax * s.bump), 'foe', e.x, e.z);
       }
@@ -547,10 +565,12 @@ export function botTarget(s) {
       if (safe.length) return laneX(safe.reduce((a, b) => (Math.abs(laneX(b) - B.x) < Math.abs(laneX(a) - B.x) ? b : a)));
     }
     // 妖珠滾近了還沒射破就讓開
-    const orbs = s.ents.filter(e => e.k === 'orb' && !e.dead && e.z > s.z - 1 && e.z - s.z < 5);
+    // 喚出的小妖：快撞上還剩三成以上血也一樣讓開
+    const orbs = s.ents.filter(e => (e.k === 'orb' || (e.call && e.hp > e.hpMax * 0.3)) && !e.dead && e.z > s.z - 1 && e.z - s.z < 5);
     if (orbs.length) {
-      const free = [0, 1, 2].filter(i => orbs.every(o => laneOf(o.x) !== i));
-      return laneX(free.reduce((a, b) => (Math.abs(laneX(b) - s.x) < Math.abs(laneX(a) - s.x) ? b : a)));
+      const near = orbs.reduce((a, o) => Math.min(a, o.z), Infinity), front = orbs.filter(o => o.z < near + 1);   // 只躲最前面那一排
+      const free = [0, 1, 2].filter(i => front.every(o => laneOf(o.x) !== i));
+      if (free.length) return laneX(free.reduce((a, b) => (Math.abs(laneX(b) - s.x) < Math.abs(laneX(a) - s.x) ? b : a)));
     }
     return B.x;
   }
