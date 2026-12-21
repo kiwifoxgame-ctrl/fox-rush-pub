@@ -244,6 +244,10 @@ export class View {
       else if (e.e === 'boom') this.fx.push({ k: 'ring', x: e.x, y: 0.2, z: e.z, life: 0.35, t0: 0.35, size: 3.4 });
       else if (e.e === 'hit') { if (Math.random() < 0.5) this.puff(e.x, 0.9, e.z, 'spark', 0.25); if (e.boss) sfx('sfx_hit'); }
       else if (e.e === 'urn') { this.fx.push({ k: 'burst', x: e.x, y: 0.7, z: e.z, life: 0.3, t0: 0.3, size: 2.4 }); sfx('sfx_bloom'); }
+      else if (e.e === 'giftbox') {   // 聖誕禮盒：彩花＋靈玉
+        for (let i = 0; i < 10; i++) this.puff(e.x + (Math.random() - 0.5), 1.2, e.z, i % 2 ? 'jade' : 'petal', 0.7);
+        this.floats.push({ str: t('boxJade', { n: e.jade }), col: '#ffd24a', x: e.x * 0.8, y: 1.7, z: e.z, life: 1 }); sfx('sfx_coin');
+      }
       else if (e.e === 'lamp') {   // 聖誕福燈破了：金光＋靈玉
         this.fx.push({ k: 'burst', x: e.x, y: 1.9, z: e.z, life: 0.45, t0: 0.45, size: 2.6 });
         for (let i = 0; i < 8; i++) this.puff(e.x + (Math.random() - 0.5) * 1.2, 1.9, e.z, i % 2 ? 'jade' : 'spark', 0.7);

@@ -32,6 +32,12 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2 };
 // orb 滾地妖珠＝沿著道滾過來（第 10 關起兩顆），射破給靈玉、撞上損失 loss。拖過 rage 秒後只剩全場攻擊。
 export const BOSS_MOVES = ['sweep', 'orb'];
 export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbHp: 0.05, orbLoss: 0.18, rage: 24 };
+// 每日試煉（第 9 輪）的規則，只在 createRun(level, { trial }) 時生效，一般關卡完全不變：
+// horde 獸潮＝每群異獸後面再跟一群；swift 疾風＝跑得更快、靈玉更多；tide 泉湧＝每段都有靈泉但異獸更硬；lone 孤膽＝分身少、武器高級；vault 寶庫＝滿路寶甕靈玉、首領更硬
+export const TRIALS = ['horde', 'swift', 'tide', 'lone', 'vault'];
+export const TRIAL = { horde: { extra: 0.4 }, swift: { spd: 1.3, jade: 1.3 }, tide: { hp: 1.3 }, lone: { start: 0.4, wlv: 3 }, vault: { boss: 1.3 } };
+// 聖誕禮盒：聖誕祭期間的每日試煉，每隔一段路旁多一盒（打破加分身＋靈玉）
+export const GIFTBOX = { hp: 0.3, k: 0.08, jade: 5 };
 /** 這隻首領第 n 次出手用哪一招（null = 普通落雷） */
 export function bossMove(level, n) {
   if (level < MOVE.from || n % 2 !== 1) return null;
@@ -121,11 +127,11 @@ const hardness = level => 1 + Math.min(level - 1, 40) * 0.028;
 const wMul = wlv => 1 + 0.4 * (wlv - 1);
 
 export function genLevel(level, opt = {}) {
-  const r = rng32(level * 7919 + 13);
+  const r = rng32(opt.seed ?? level * 7919 + 13), T = opt.trial || '';
   const pick = arr => arr[Math.floor(r() * arr.length)];
   const rr = (a, b) => a + r() * (b - a);
   const ri = (a, b) => Math.floor(rr(a, b + 1));
-  const theme = themeOf(level);
+  const theme = opt.theme || themeOf(level);
   const ents = [];
   let est = Math.round(expStart(level)); // 走得好的話大約有幾隻
   let estW = 1;                          // 走得好的話武器幾級
@@ -170,8 +176,9 @@ export function genLevel(level, opt = {}) {
     else est = Math.max(1, b);
   }
 
-  function foeRow(z) {
-    const total = Math.max(2, Math.round(est * rr(0.45, 0.95)));
+  const foeHp = T === 'tide' ? TRIAL.tide.hp : 1;
+  function foeRow(z, k = 1) {
+    const total = Math.max(2, Math.round(est * rr(0.45, 0.95) * k));
     const full = r() < 0.45;                    // 整條路都是，躲不掉
     const n = full ? ri(3, 5) : ri(1, 3);
     const side = r() < 0.5 ? -1 : 1;
@@ -180,7 +187,7 @@ export function genLevel(level, opt = {}) {
       const x = full ? -ROAD + 0.7 + (2 * ROAD - 1.4) * (n === 1 ? 0.5 : i / (n - 1))
         : side * (0.6 + i * 1.05);
       const pow = Math.max(1, Math.round(total / n));
-      const hp = pow * 2.3 * H * wMul(estW) * Math.pow(est, -0.15) * 1.6;
+      const hp = pow * 2.3 * H * wMul(estW) * Math.pow(est, -0.15) * 1.6 * foeHp;
       ents.push({ k: 'foe', z: z + (i % 2) * 1.4, x, hp, hpMax: hp, pow, r: 0.55, sprite, dead: false });
     }
     est = Math.max(1, Math.round(est - total * (full ? 0.22 : 0.05)));
@@ -205,15 +212,17 @@ export function genLevel(level, opt = {}) {
   }
 
   let z = 30;
-  const lamps = [], springs = [];
+  const lamps = [], springs = [], boxes = [];
   for (let i = 0; i < segs; i++, z += SEG) {
     if (opt.xmas && LAMP.segs.includes(i)) lamps.push({ z: z + SEG / 2, est, estW });
-    if (level >= SPRING.from && SPRING.segs.includes(i)) springs.push({ z: z + SEG / 2, est });
+    if (T === 'tide' || (level >= SPRING.from && SPRING.segs.includes(i))) springs.push({ z: z + SEG / 2, est });
+    if (T && opt.xmas && i % 2 === 0) boxes.push({ z: z + 17, est, estW });
     const m = i % 6;
     if (i === 0) gateRow(z, 'easy');
     else if (level === 1) { m % 2 ? foeRow(z) : gateRow(z, i < 5 ? 'easy' : 'tricky'); }
-    else if (m === 1 || m === 4) foeRow(z);
+    else if (m === 1 || m === 4) { foeRow(z); if (T === 'horde') foeRow(z + 9, TRIAL.horde.extra); }
     else if (m === 2) gateRow(z, r() < 0.5 ? 'tricky' : 'easy');
+    else if (m === 3 && T === 'vault') { urnRow(z - 4); urnRow(z + 8); }
     else if (m === 3) (r() < 0.5 ? rockRow : urnRow)(z);
     else if (m === 5) gateRow(z, level >= 2 && r() < 0.55 ? 'thr' : 'weapon');
     else gateRow(z, r() < 0.2 && level > 2 ? 'bad' : r() < 0.5 ? 'weapon' : 'easy');
@@ -227,8 +236,14 @@ export function genLevel(level, opt = {}) {
   // 靈泉也用另一條亂數（原本關卡排法不變）
   const rs = rng32(level * 15485863 + 29);
   for (const W of springs) ents.push({ k: 'spring', z: W.z, x: -2 + Math.floor(rs() * 3) * 2, gift: Math.max(SPRING.min, Math.round(W.est * SPRING.k)), got: false });
+  // 聖誕禮盒：再一條亂數
+  const rb = rng32((opt.seed || 0) + 7331);
+  for (const B of boxes) {
+    const hp = Math.max(4, Math.pow(B.est, 0.85) * 3.33 * wMul(B.estW) * GIFTBOX.hp);
+    ents.push({ k: 'urn', box: true, z: B.z, x: -2 + Math.floor(rb() * 3) * 2, hp, hpMax: hp, gift: Math.max(1, Math.round(B.est * GIFTBOX.k)), v: GIFTBOX.jade + Math.floor(level / 3), r: 0.6, dead: false });
+  }
   const length = z + 10;
-  const bossHp = Math.pow(est, 0.85) * 3.33 * wMul(estW) * H * (7 + Math.min(level, 40) * 0.2);
+  const bossHp = Math.pow(est, 0.85) * 3.33 * wMul(estW) * H * (7 + Math.min(level, 40) * 0.2) * (T === 'vault' ? TRIAL.vault.boss : 1);
   ents.sort((a, b) => a.z - b.z);
   return { level, theme, ents, length, est, boss: { hp: bossHp, sprite: bossSprite(level) } };
 }
@@ -239,12 +254,14 @@ export function createRun(level, opt = {}) {
   const up = opt.up || {};
   let start = 5 + (up.start || 0);
   if (hero.id === 'chili') start += 2;
-  const lv = genLevel(level, { xmas: !!opt.xmas });
+  const T = opt.trial || '';
+  if (T === 'lone') start = Math.max(2, Math.round(start * TRIAL.lone.start));
+  const lv = genLevel(level, { xmas: !!opt.xmas, trial: T, seed: opt.seed, theme: opt.theme });
   return {
-    level, theme: lv.theme, hero: hero.id, length: lv.length, par: lv.est,
+    level, trial: T, spd: SPEED * (T === 'swift' ? TRIAL.swift.spd : 1), theme: lv.theme, hero: hero.id, length: lv.length, par: lv.est,
     t: 0, z: 0, x: 0, count: start, peak: start,
-    wpn: hero.weapon, wlv: hero.id === 'xinglan' ? 2 : 1, cd: 0.4, lamps: 0,
-    powMul: 1 + 0.06 * (up.power || 0), jadeMul: (1 + 0.08 * (up.jade || 0)) * (hero.id === 'yuxian' ? 1.2 : 1),
+    wpn: hero.weapon, wlv: (hero.id === 'xinglan' ? 2 : 1) + (T === 'lone' ? TRIAL.lone.wlv - 1 : 0), cd: 0.4, lamps: 0,
+    powMul: 1 + 0.06 * (up.power || 0), jadeMul: (1 + 0.08 * (up.jade || 0)) * (hero.id === 'yuxian' ? 1.2 : 1) * (T === 'swift' ? TRIAL.swift.jade : 1),
     guard: hero.id === 'shuanghua' ? 0.75 : 1,
     bossMul: hero.id === 'jinyao' ? 1.25 : 1,          // 對首領的傷害
     bump: hero.id === 'xuanyue' ? 0.7 : 1,             // 撞上異獸、岩石的損失
@@ -307,6 +324,11 @@ function damage(s, e, dmg, isBoss) {
     s.count = Math.min(MAX_COUNT, s.count + e.gift);
     s.urns = (s.urns || 0) + 1;
     s.events.push({ e: 'urn', x: e.x, z: e.z, n: e.gift });
+    if (e.box) {
+      const j = Math.max(1, Math.round(e.v * s.jadeMul));
+      s.jade += j; s.boxes = (s.boxes || 0) + 1;
+      s.events.push({ e: 'giftbox', x: e.x, z: e.z, jade: j });
+    }
   }
 }
 
@@ -441,7 +463,7 @@ export function step(s, targetX) {
 
   const z0 = s.z;
   if (s.phase === 'run') {
-    s.z += SPEED * DT;
+    s.z += s.spd * DT;
     if (s.z >= s.length - BOSS_DIST) { s.z = s.length - BOSS_DIST; s.phase = 'boss'; s.events.push({ e: 'boss' }); }
   }
   const R = squadR(s.count);

@@ -197,3 +197,23 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .fbar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#ffd24a,#ff7a45)}
 .fst{flex:none;min-width:84px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:14px;font-weight:700;color:#ffe9b8;text-align:center}
 .rfeat{margin:8px 0 2px;padding:6px 10px;border-radius:10px;text-align:center;font-size:14px;font-weight:700;color:#ffe9b8;background:rgba(255,210,74,.14);border:1px solid rgba(255,210,74,.6)}
+
+/* ---------- 每日試煉 ---------- */
+.dbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:4px 12px 4px 6px;border-radius:14px;
+  background:linear-gradient(90deg,rgba(94,42,120,.92),rgba(52,34,96,.92));border:2px solid rgba(255,236,190,.85);box-shadow:0 3px 0 #24123f,0 6px 12px rgba(0,0,0,.3)}
+.dbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #24123f}
+.dbtn .seal{width:34px;height:34px;font-size:20px;border-radius:6px;font-style:normal;background:#b8232c;box-shadow:inset 0 0 0 2px #b8232c,inset 0 0 0 3px currentColor}
+.dbtn div{flex:1;min-width:0;text-align:left;line-height:1.2;white-space:nowrap}
+.dbtn b{display:block;font-size:16px;color:#fff1cf}
+.dbtn small{font-size:12.5px;font-weight:700;color:#ffd24a}
+.dbtn>span{flex:none;font-size:14px;font-weight:900;color:#ffe9b8;white-space:nowrap}
+.dbtn.ready{border-color:#ffd24a}
+.dbtn:disabled{cursor:default}.dbtn:disabled .seal{background:#6a5a86;box-shadow:inset 0 0 0 2px #6a5a86,inset 0 0 0 3px currentColor}
+.dbtn:disabled b,.dbtn:disabled>span{opacity:.75}
+.dban{position:relative;border-radius:14px;overflow:hidden;border:2px solid #ffe9b8;margin-bottom:10px;aspect-ratio:88/34;background:#1d1535}
+.dban img{width:100%;height:100%;object-fit:cover;display:block}
+.dban b{position:absolute;left:0;right:0;bottom:0;padding:22px 14px 6px;font-size:21px;letter-spacing:.06em;color:#fff6d8;text-shadow:0 2px 4px #000;background:linear-gradient(transparent,rgba(20,8,40,.8))}
+.drule{margin:0 0 8px;font-size:15.5px;line-height:1.45;font-weight:700}
+.drule.yule{padding:6px 10px;border-radius:10px;font-size:14px;color:#fff1cf;background:rgba(176,28,40,.5);border:1px solid rgba(255,213,106,.55)}
+.dnote{margin:10px 0 0;font-size:13px}
+@media (max-height:700px){.home-bottom{gap:8px}.dbtn{min-height:40px}.lvsel{padding:4px 10px}.btn.big{min-height:54px}}

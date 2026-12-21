@@ -13,6 +13,7 @@ import { View as View2D } from './view/render.js';
 import { View as ViewGL, glSupported } from './view/render_gl.js';
 import { xmasOn, giftReady, claimGift, XMAS } from './core/event.js';
 import { featList, featState, readyCount, claimFeat, claimAll, featReached, recordRun } from './core/feats.js';
+import { DAILY, dailyOf, dailyOpen, dailyLevel, dailyReady, claimDaily, dailyRun } from './core/daily.js';
 import { lantern, hat } from './view/xmas.js';
 import { Sound } from './view/audio.js';
 
@@ -88,8 +89,29 @@ function refreshHome() {
   adB.textContent = adStartBonus ? t('adStartOn', { n: adStartBonus }) : t('adStart', { n: AD_START_CLONES }).replace('📺', noAds(save) ? '🎁' : '📺');
   const fr = readyCount(save);
   $('featBadge').textContent = fr; $('featBadge').classList.toggle('hidden', !fr); $('btnFeats').setAttribute('aria-label', t('feats'));
+  refreshDaily();
   refreshXmas();
   $('btnPlay').textContent = t('play'); $('btnHeroes').textContent = t('heroes'); $('btnUp').textContent = t('upgrades');
+}
+
+// ---------- 每日試煉 ----------
+let dailyCur = null;                                  // 這一局打的是哪一天的試煉（null = 一般關卡）；跨午夜也算開打那天的
+const DAILY_TEST = DEV ? Q.get('day') : null;         // ?day=2026-12-28 本機測試指定日期
+const today = () => dailyOf(DAILY_TEST ? new Date(DAILY_TEST + 'T12:00:00') : new Date());
+function refreshDaily() {
+  const d = today(), b = $('btnDaily'), open = dailyOpen(save), ready = dailyReady(save, d.day);
+  b.disabled = !open; b.classList.toggle('ready', ready);
+  $('dailyName').textContent = t('daily'); $('dailyMod').textContent = open ? t('tr_' + d.mod) : '';
+  $('dailySt').innerHTML = !open ? t('dailyLock', { n: DAILY.unlock }) : ready ? price('+' + DAILY.jade) : t('dailyDone');
+}
+function showDaily() {
+  const d = today(), ready = dailyReady(save, d.day);
+  openModal(`<h2>${t('daily')}</h2><div class="dban"><img src="img/${XMAS_ON ? 'daily_xmas' : 'daily'}.jpg" alt=""><b>${t('tr_' + d.mod)}</b></div>
+    <p class="drule">${t('td_' + d.mod)}</p>${XMAS_ON ? `<p class="drule yule">${t('dailyXmas')}</p>` : ''}
+    <div class="rrow"><span>${t('level', { n: dailyLevel(save) })}</span><b>${t('th_' + d.theme)}</b></div>
+    <div class="rrow"><span>${t('dailyPrize')}</span><b>${ready ? price('+' + DAILY.jade) : t('dailyDone')}</b></div>
+    <p class="note dnote">${t('dailyIntro')}</p>
+    <div class="foot"><button class="btn alt" data-act="close">${t('close')}</button><button class="btn" data-act="daily">${t('dailyGo')}</button></div>`);
 }
 
 // ---------- 聖誕祭主畫面：橫幅＋每日紅包、雪與燈籠串、狐仙戴紅帽 ----------
@@ -226,7 +248,11 @@ function finishRun(delay) {
   if (run.assisted && !DEV) res = { ...res, jade: 0, picked: 0, bonus: 0, assisted: true };
   else {
     const had = featReached(save);
-    applyResult(save, run.level, res); recordRun(save, run, XMAS_ON); commit();
+    if (dailyCur) {   // 試煉不推進關卡、不記星數；當天第一次通過給獎
+      save.jade += res.jade; save.runs++;
+      if (res.win) res.prize = claimDaily(save, dailyCur.day);
+    } else applyResult(save, run.level, res);
+    recordRun(save, run, XMAS_ON); commit();
     res.feats = featReached(save) - had;   // 這局新達成幾階
   }
   snd.play(''); snd.sfx(res.win ? 'sfx_win' : 'sfx_lose');
@@ -361,13 +387,16 @@ function showResult(res) {
     <div class="rrow"><span>${t('r_count')}</span><b>${res.count}</b></div>
     <div class="rrow"><span>${t('r_kills')}</span><b>${res.kills}</b></div>
     <div class="rrow"><span>${t('r_jade')}</span><b>${price('+' + res.jade)}</b></div>
+    ${run.boxes ? `<div class="rrow"><span>${t('r_boxes')}</span><b>${run.boxes}</b></div>` : ''}
+    ${res.prize ? `<div class="rrow"><span>${t('dailyWin')}</span><b>${price('+' + res.prize)}</b></div>` : ''}
     ${res.assisted ? `<div class="rnote assist">${t('r_assisted')}</div>` : ''}
     ${!res.win && res.picked > res.jade ? `<div class="rnote">${t('r_jadeHalf', { n: res.picked })}</div>` : ''}
     ${res.feats ? `<div class="rfeat">${t('featNew', { n: res.feats })}</div>` : ''}
     ${dbl}
     ${res.win ? '' : `<div class="tip">${t('loseTip')}</div>`}
     <div class="foot"><button class="btn alt" data-act="home">${t('home')}</button>
-    <button class="btn" data-act="${res.win && !res.assisted ? 'next' : 'retry'}" data-lv="${res.win && !res.assisted ? lv + 1 : lv}">${t(res.win && !res.assisted ? 'next' : 'retry')}</button></div>`);
+    ${dailyCur ? `<button class="btn" data-act="daily">${t('retry')}</button></div>`
+    : `<button class="btn" data-act="${res.win && !res.assisted ? 'next' : 'retry'}" data-lv="${res.win && !res.assisted ? lv + 1 : lv}">${t(res.win && !res.assisted ? 'next' : 'retry')}</button></div>`}`);
 }
 
 $('modal').addEventListener('click', e => {
@@ -375,6 +404,7 @@ $('modal').addEventListener('click', e => {
   const act = b.dataset.act, id = b.dataset.id;
   snd.sfx('sfx_click');
   if (act === 'close') { acctView = ''; closeModal(); }
+  else if (act === 'daily') startRun(dailyLevel(save), today());
   else if (act === 'account') showAccount(cloud.signedIn ? 'me' : 'bind');
   else if (act === 'feat') gotFeat(claimFeat(save, id));
   else if (act === 'featAll') gotFeat(claimAll(save));
@@ -412,6 +442,7 @@ $('modal').addEventListener('click', e => {
   });
 });
 $('btnPlay').onclick = () => { snd.sfx('sfx_click'); startRun(selLevel); };
+$('btnDaily').onclick = () => { snd.sfx('sfx_click'); showDaily(); };
 $('btnHeroes').onclick = () => { snd.sfx('sfx_click'); showHeroes(); };
 $('btnUp').onclick = () => { snd.sfx('sfx_click'); showUpgrades(); };
 $('btnFeats').onclick = () => { snd.sfx('sfx_click'); showFeats(); };
@@ -424,20 +455,20 @@ $('lvNext').onclick = () => { selLevel++; refreshHome(); };
 $('btnPause').onclick = () => { if (mode === 'run' && !paused) showPause(); };
 
 // ---------- 一局 ----------
-async function startRun(level) {
+async function startRun(level, daily = null) {
   if (trialOn() && trialBlocks(save, level)) { if (mode === 'run') { mode = 'home'; run = null; $('hud').classList.add('hidden'); $('home').classList.remove('hidden'); refreshHome(); } showTrialEnd(); return; }
   closeModal(); $('loading').classList.remove('hidden', 'boot'); $('loadingText').textContent = t('loading');
-  const s = createRun(level, { hero: save.hero, up: save.up, xmas: XMAS_ON });   // 聖誕祭期間路上多三盞福燈
+  const s = daily ? dailyRun(save, daily, { xmas: XMAS_ON }) : createRun(level, { hero: save.hero, up: save.up, xmas: XMAS_ON });   // 聖誕祭期間路上多三盞福燈
   const extra = startBonus(save) + adStartBonus;   // 新手禮包永久 +5、看廣告換的這一局 +10
   if (extra) { s.count += extra; s.peak = s.count; }
   adStartBonus = 0;
   await view.load(s.theme);
   view.resize(); view.reset(s);
-  run = s; targetX = 0; acc = 0; paused = false; endT = 0; mode = 'run'; selLevel = level;
+  run = s; targetX = 0; acc = 0; paused = false; endT = 0; mode = 'run'; dailyCur = daily; if (!daily) selLevel = level;
   $('loading').classList.add('hidden'); $('home').classList.add('hidden'); $('hud').classList.remove('hidden');
-  $('hudLevel').textContent = t('level', { n: level });
+  $('hudLevel').textContent = daily ? t('tr_' + daily.mod) : t('level', { n: level });
   $('banner').classList.add('hidden');
-  const hint = $('hint'); hint.textContent = t('hint'); hint.classList.toggle('hidden', save.tut && level > 1);
+  const hint = $('hint'); hint.textContent = daily ? t('td_' + daily.mod) : t('hint'); hint.classList.toggle('hidden', !daily && save.tut && level > 1);
   snd.play('bgm_battle');
   hud();
 }
@@ -551,7 +582,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 // ---------- 測試接口（只在本機開發；公開網頁版只留線上檢查要用的唯讀狀態與機器人快轉，不碰存檔、商店、雲端） ----------
 const FOX_TEST = {
   save, get run() { return run; }, get mode() { return mode; }, view, WEAPONS, snd,
-  start: lv => startRun(lv), home: showHome, setBot: v => { bot = v; }, setTarget: x => { targetX = x; },
+  start: lv => startRun(lv), startDaily: () => startRun(dailyLevel(save), today()), home: showHome, setBot: v => { bot = v; }, setTarget: x => { targetX = x; },
   commit, heroOf, cloud, ads, iap, grant, IS_APP, MOCK_PAY, TRIAL, XMAS_ON,
   /** 快轉 n 格（不等畫面），自動測試用 */
   ff(n, useBot = true) { for (let i = 0; i < n && run && (run.phase === 'run' || run.phase === 'boss'); i++) { step(run, useBot ? botTarget(run) : targetX); view.onEvents(run, run.events, () => {}); run.events.length = 0; } return run && run.phase; },

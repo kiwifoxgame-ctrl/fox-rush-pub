@@ -2,7 +2,7 @@
 // 存檔欄位：stat = 累積數字、feats = 每項已領到第幾階。雲端合併兩者都取大，不會重領。
 import { MAX_WLV } from './rules.js';
 
-export const STATS = ['kills', 'bosses', 'peak', 'springs', 'orbs', 'urns', 'awaken', 'clean', 'lamps', 'snow'];
+export const STATS = ['kills', 'bosses', 'peak', 'springs', 'orbs', 'urns', 'awaken', 'clean', 'lamps', 'snow', 'trials'];
 export const FEAT_JADE = [40, 100, 200];
 const sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
 // seal：印章上的字（裝飾，各語言相同）；xmas：聖誕限定，活動期間才列出（活動後只留還沒領的）
@@ -17,6 +17,7 @@ export const FEATS = [
   { id: 'urns',    seal: '寶', goals: [5, 30, 100] },
   { id: 'springs', seal: '泉', goals: [5, 30, 100] },
   { id: 'orbs',    seal: '珠', goals: [3, 20, 60] },
+  { id: 'trials',  seal: '試', goals: [1, 7, 30] },
   { id: 'heroes',  seal: '仙', goals: [2, 5, 8],        val: s => s.heroes.length },
   { id: 'lamps',   seal: '福', goals: [3, 12, 30], xmas: true },
   { id: 'snow',    seal: '雪', goals: [2, 8, 20], xmas: true },

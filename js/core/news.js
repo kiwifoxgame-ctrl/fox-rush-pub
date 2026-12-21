@@ -80,6 +80,16 @@ export const NEWS = [
       ja: ['ホーム画面の右上に「疾走録」が登場。11 項目・各 3 段階の目標を達成すると霊玉がもらえます（無料）。', 'クリア済みステージ・星・狐仙はすぐに反映。撃破数・宝の甕・霊泉などは今回の更新後から数えます。', '雪夜の聖誕祭の期間中（12/26 まで）は限定目標が 2 つ：福灯を撃つ、大雪玉を砕く。'],
     },
   },
+  {
+    id: 9, date: '2026-12-21',
+    title: { 'zh-Hant': '每日試煉與聖誕禮盒', 'zh-Hans': '每日试炼与圣诞礼盒', en: 'Daily Trial and Yule gift boxes', ja: '毎日の試練と聖誕の贈り物' },
+    body: {
+      'zh-Hant': ['主畫面多了「每日試煉」（第 3 關開放）：每天換一條賽道與一種規則，當天第一次通過領 150 靈玉，免費、不限次數挑戰。', '五種規則輪流：獸潮、疾風、泉湧、孤膽、寶庫，難度跟著你的進度。', '雪夜聖誕祭期間（到 12/26），試煉賽道上多了聖誕禮盒，打破加分身又得靈玉。', '疾行錄新增「日日精進」：累積通過每日試煉的天數。'],
+      'zh-Hans': ['主画面多了「每日试炼」（第 3 关开放）：每天换一条赛道与一种规则，当天第一次通过领 150 灵玉，免费、不限次数挑战。', '五种规则轮流：兽潮、疾风、泉涌、孤胆、宝库，难度跟着你的进度。', '雪夜圣诞祭期间（到 12/26），试炼赛道上多了圣诞礼盒，打破加分身又得灵玉。', '疾行录新增「日日精进」：累积通过每日试炼的天数。'],
+      en: ['New on the home screen: the Daily Trial (from stage 3). A new course and rule every day, with 150 free jade for your first clear. Try as often as you like.', 'Five rules take turns: Beast Tide, Gale Run, Spring Tide, Lone Fox and Treasure Road. The difficulty follows your progress.', 'During the Yule Fest (until Dec 26), trial courses also hold gift boxes that give extra foxes and jade.', 'New Chronicle milestone, Daily Devotion: counts the days you clear the trial.'],
+      ja: ['ホーム画面に「毎日の試練」が登場（ステージ 3 で解放）。毎日コースとルールが変わり、その日の初クリアで霊玉 150（無料）。挑戦は何度でも。', 'ルールは 5 種類が日替わり：獣の大群、疾風、湧き泉、孤高、宝物庫。難しさは進み具合に合わせて変化。', '雪夜の聖誕祭の期間中（12/26 まで）は、試練のコースに贈り物の箱が登場。壊すと分身と霊玉が増えます。', '疾走録に「日々精進」を追加：毎日の試練をクリアした日数を数えます。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);
