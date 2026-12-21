@@ -70,6 +70,16 @@ export const NEWS = [
       ja: ['ステージ 4 からボスが新技を使います。「連環雷」：3 本の道に順番に落雷。いちばん赤い道が先なので、落ちた後に移りましょう。', '「転がる妖珠」：道に沿って妖珠が転がってきます。避けるか、集中攻撃で砕いて霊玉を獲得。ステージ 10 からは 2 個同時、13 からは両方の技を交互に使います。', '雪夜の聖誕祭の期間中（12/26 まで）、妖珠は赤いリボンの大雪玉になります。'],
     },
   },
+  {
+    id: 8, date: '2026-12-21',
+    title: { 'zh-Hant': '疾行錄：里程碑獎勵', 'zh-Hans': '疾行录：里程碑奖励', en: 'Fox Chronicle: milestone rewards', ja: '疾走録：目標達成の報酬' },
+    body: {
+      'zh-Hant': ['主畫面右上角多了「疾行錄」：十一項跨局里程碑，每項三階，達成就能領靈玉（免費）。', '通過的關卡、星數、擁有的狐仙會直接算進去；擊倒數、寶甕、靈泉等從這次更新後開始累積。', '雪夜聖誕祭期間（到 12/26）另有兩項限定：射破福燈、擊碎大雪球。'],
+      'zh-Hans': ['主画面右上角多了「疾行录」：十一项跨局里程碑，每项三阶，达成就能领灵玉（免费）。', '通过的关卡、星数、拥有的狐仙会直接算进去；击倒数、宝瓮、灵泉等从这次更新后开始累积。', '雪夜圣诞祭期间（到 12/26）另有两项限定：射破福灯、击碎大雪球。'],
+      en: ['New on the home screen (top right): the Fox Chronicle, with eleven long-term milestones of three tiers each. Reach them to claim free jade.', 'Stages cleared, stars and heroes you already have count right away. Beasts, urns, springs and the rest start counting from this update.', 'Two extra milestones during the Yule Fest (until Dec 26): pop lanterns and smash giant snowballs.'],
+      ja: ['ホーム画面の右上に「疾走録」が登場。11 項目・各 3 段階の目標を達成すると霊玉がもらえます（無料）。', 'クリア済みステージ・星・狐仙はすぐに反映。撃破数・宝の甕・霊泉などは今回の更新後から数えます。', '雪夜の聖誕祭の期間中（12/26 まで）は限定目標が 2 つ：福灯を撃つ、大雪玉を砕く。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

@@ -116,7 +116,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .news h3{margin:10px 0 4px;font-size:17px;color:#ffd24a}
 .news small{opacity:.7;font-weight:400;margin-left:6px;white-space:nowrap}
 .news ul{margin:0;padding-left:20px;font-size:14.5px;line-height:1.55}
-.toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);background:rgba(20,10,40,.92);border:2px solid #ffe9b8;
+.toast{position:fixed;left:50%;width:max-content;max-width:92vw;text-align:center;top:18%;transform:translateX(-50%);background:rgba(20,10,40,.92);border:2px solid #ffe9b8;
   border-radius:14px;padding:10px 18px;font-weight:900;z-index:9;pointer-events:none}
 .loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#2b1e4a;font-size:20px;font-weight:900;z-index:20}
 /* APP 啟動品牌畫面（.boot，元素由 main.js 只在 APP／?brand=1 建立） */
@@ -178,3 +178,22 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .tabs.fbkinds button{flex:1 1 40%;padding:4px 6px}
 .fbtext{display:block;width:100%;box-sizing:border-box;resize:none;font:inherit;font-size:16px;line-height:1.4;padding:8px 10px;border-radius:10px;border:2px solid #ffe9b8;background:#1d1535;color:#fff;user-select:text;-webkit-user-select:text;touch-action:auto}
 .fbcount{text-align:right;font-size:12px;opacity:.8;margin-top:2px}
+
+/* ---------- 疾行錄 ---------- */
+.round.scroll{position:relative;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.round.scroll i{width:16px;height:19px;border-radius:1px;background:repeating-linear-gradient(#fff3d0 0 3px,#b98a4a 3px 4px);
+  border:solid #d8463a;border-width:3px 0;box-shadow:0 -1px 0 1px #7a1e1a,0 1px 0 1px #7a1e1a}
+.round.scroll em{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;font:900 12px/18px sans-serif;
+  background:#e02a35;border:1px solid #fff1c9;color:#fff}
+.note.center{text-align:center;margin-bottom:8px}
+.seal{flex:none;width:46px;height:46px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:27px;font-weight:900;line-height:1;
+  font-family:"DFKai-SB","BiauKai","KaiTi","STKaiti","Kaiti TC","Yu Mincho",serif;color:#ffeeda;background:#6a5a86;
+  box-shadow:inset 0 0 0 3px #6a5a86,inset 0 0 0 4.5px currentColor;opacity:.95}
+.seal.t1{background:#a5532c;box-shadow:inset 0 0 0 3px #a5532c,inset 0 0 0 4.5px currentColor}
+.seal.t2{background:#6f86a8;color:#fff;box-shadow:inset 0 0 0 3px #6f86a8,inset 0 0 0 4.5px currentColor}
+.seal.t3{background:#b8232c;color:#ffe08a;box-shadow:inset 0 0 0 3px #b8232c,inset 0 0 0 4.5px currentColor,0 0 10px rgba(255,200,90,.45)}
+.card.yule{background:linear-gradient(90deg,rgba(176,28,40,.42),rgba(255,255,255,.08));border-color:rgba(255,213,106,.55)}
+.fbar{height:8px;margin-top:4px;border-radius:4px;background:#1d1535;overflow:hidden}
+.fbar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#ffd24a,#ff7a45)}
+.fst{flex:none;min-width:84px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:14px;font-weight:700;color:#ffe9b8;text-align:center}
+.rfeat{margin:8px 0 2px;padding:6px 10px;border-radius:10px;text-align:center;font-size:14px;font-weight:700;color:#ffe9b8;background:rgba(255,210,74,.14);border:1px solid rgba(255,210,74,.6)}

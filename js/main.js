@@ -12,6 +12,7 @@ import { createIap } from './core/iap.js';
 import { View as View2D } from './view/render.js';
 import { View as ViewGL, glSupported } from './view/render_gl.js';
 import { xmasOn, giftReady, claimGift, XMAS } from './core/event.js';
+import { featList, featState, readyCount, claimFeat, claimAll, featReached, recordRun } from './core/feats.js';
 import { lantern, hat } from './view/xmas.js';
 import { Sound } from './view/audio.js';
 
@@ -85,6 +86,8 @@ function refreshHome() {
   adB.classList.toggle('hidden', !ads.available);
   adB.disabled = adStartBonus > 0;
   adB.textContent = adStartBonus ? t('adStartOn', { n: adStartBonus }) : t('adStart', { n: AD_START_CLONES }).replace('📺', noAds(save) ? '🎁' : '📺');
+  const fr = readyCount(save);
+  $('featBadge').textContent = fr; $('featBadge').classList.toggle('hidden', !fr); $('btnFeats').setAttribute('aria-label', t('feats'));
   refreshXmas();
   $('btnPlay').textContent = t('play'); $('btnHeroes').textContent = t('heroes'); $('btnUp').textContent = t('upgrades');
 }
@@ -120,7 +123,7 @@ function drawXmasHome(now) {
   if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   const g = cv.getContext('2d'), T = now / 1000; g.clearRect(0, 0, W, H);
   // 燈籠串：一條紅繩從左上垂到右上，燈籠只掛在兩側（不擋標題），輕輕擺動
-  const narrow = W / dpr < 600, us = narrow ? [0.3, 0.7] : [0.06, 0.17, 0.83, 0.94], n = us.length, y0 = H * 0.004, sag = H * 0.025, lh = Math.min(H * (narrow ? 0.068 : 0.085), 110 * dpr);   // 手機放在靈玉與設定鈕中間
+  const narrow = W / dpr < 600, us = narrow ? [0.36, 0.62] : [0.06, 0.17, 0.83, 0.94], n = us.length, y0 = H * 0.004, sag = H * 0.025, lh = Math.min(H * (narrow ? 0.068 : 0.085), 110 * dpr);   // 手機放在靈玉與設定鈕中間
   g.strokeStyle = '#b3141c'; g.lineWidth = 2.5 * dpr; g.beginPath(); g.moveTo(0, y0); g.quadraticCurveTo(W / 2, y0 + sag * 2, W, y0); g.stroke();
   for (let i = 0; i < n; i++) {
     const u = us[i], x = W * u, y = y0 + sag * 4 * u * (1 - u), sw = Math.sin(T * 1.3 + i * 1.7) * 0.07;
@@ -165,6 +168,24 @@ function showHeroes() {
   }).join('') + '</div>' + closeBtn());
   $('panel').querySelector('.list').scrollTop = keep;
 }
+/** 疾行錄：里程碑清單，能領的排前面 */
+function showFeats() {
+  const old = modalOpen() && $('panel').querySelector('.list'), keep = old ? old.scrollTop : 0;
+  const ready = readyCount(save);
+  openModal(`<h2>${t('feats')}</h2><p class="note center">${t('featHint')}</p><div class="list">` + featList(save, XMAS_ON).map(f => {
+    const x = featState(save, f), goal = x.goal || f.goals[f.goals.length - 1], cur = Math.min(x.cur, goal);
+    return `<div class="card feat ${x.ready ? 'on' : ''} ${f.xmas ? 'yule' : ''}"><div class="seal t${x.tier}">${f.seal}</div>
+      <div class="info"><b>${t('fn_' + f.id)}</b><span>${t('fd_' + f.id, { n: goal })}</span>
+        <div class="fbar"><i style="width:${x.done ? 100 : Math.floor(cur / goal * 100)}%"></i></div></div>
+      ${x.done ? `<span class="fst">${t('featDone')}</span>` : x.ready ? `<button class="btn small" data-act="feat" data-id="${f.id}">${price('+' + x.jade)}</button>`
+        : `<div class="fst"><span>${cur}/${goal}</span>${price('+' + x.jade)}</div>`}</div>`;
+  }).join('') + `</div><div class="foot"><button class="btn alt" data-act="close">${t('close')}</button>${ready ? `<button class="btn" data-act="featAll">${t('featAll')}</button>` : ''}</div>`);
+  $('panel').querySelector('.list').scrollTop = keep;
+}
+function gotFeat(n) {
+  if (!n) return;
+  commit(); snd.sfx('sfx_coin'); toast(t('featGot', { n })); refreshHome(); showFeats();
+}
 function showUpgrades() {
   const per = { start: 1, power: 6, jade: 8 };
   openModal(`<h2>${t('upgrades')}</h2><div class="srow"><span></span><span class="chip jade"><b class="ico-jade"></b>${save.jade}</span></div>` + Object.keys(UPGRADES).map(id => {
@@ -203,7 +224,11 @@ function finishRun(delay) {
   let res = settle(run);
   // 反饋 #31：公開網頁版用 __fox 機器人／快轉打的局只顯示結果，不給靈玉、不推進關卡（線上檢查仍可跑）
   if (run.assisted && !DEV) res = { ...res, jade: 0, picked: 0, bonus: 0, assisted: true };
-  else { applyResult(save, run.level, res); commit(); }
+  else {
+    const had = featReached(save);
+    applyResult(save, run.level, res); recordRun(save, run, XMAS_ON); commit();
+    res.feats = featReached(save) - had;   // 這局新達成幾階
+  }
   snd.play(''); snd.sfx(res.win ? 'sfx_win' : 'sfx_lose');
   setTimeout(() => { if (run && mode === 'run') showResult(res); }, delay);
 }
@@ -338,6 +363,7 @@ function showResult(res) {
     <div class="rrow"><span>${t('r_jade')}</span><b>${price('+' + res.jade)}</b></div>
     ${res.assisted ? `<div class="rnote assist">${t('r_assisted')}</div>` : ''}
     ${!res.win && res.picked > res.jade ? `<div class="rnote">${t('r_jadeHalf', { n: res.picked })}</div>` : ''}
+    ${res.feats ? `<div class="rfeat">${t('featNew', { n: res.feats })}</div>` : ''}
     ${dbl}
     ${res.win ? '' : `<div class="tip">${t('loseTip')}</div>`}
     <div class="foot"><button class="btn alt" data-act="home">${t('home')}</button>
@@ -350,6 +376,8 @@ $('modal').addEventListener('click', e => {
   snd.sfx('sfx_click');
   if (act === 'close') { acctView = ''; closeModal(); }
   else if (act === 'account') showAccount(cloud.signedIn ? 'me' : 'bind');
+  else if (act === 'feat') gotFeat(claimFeat(save, id));
+  else if (act === 'featAll') gotFeat(claimAll(save));
   else if (act === 'feedback') showFeedback();
   else if (act === 'fbKind') { fbText = $('fbText').value; fbKind = id; showFeedback(); }
   else if (act === 'fbSend') fbSubmit();
@@ -386,6 +414,7 @@ $('modal').addEventListener('click', e => {
 $('btnPlay').onclick = () => { snd.sfx('sfx_click'); startRun(selLevel); };
 $('btnHeroes').onclick = () => { snd.sfx('sfx_click'); showHeroes(); };
 $('btnUp').onclick = () => { snd.sfx('sfx_click'); showUpgrades(); };
+$('btnFeats').onclick = () => { snd.sfx('sfx_click'); showFeats(); };
 $('btnSettings').onclick = () => { snd.sfx('sfx_click'); showSettings(); };
 $('btnShop').onclick = () => { snd.sfx('sfx_click'); showShop(); };
 $('btnAdStart').onclick = () => { snd.sfx('sfx_click'); ads.rewarded().then(ok => { if (ok) { adStartBonus = AD_START_CLONES; snd.sfx('sfx_coin'); } else if (adFailMsg()) toast(adFailMsg()); refreshHome(); }); };

@@ -265,6 +265,7 @@ function lose(s, n, why, x, z) {
   if (!n) return;
   if (s.shield > 0 && why !== 'gate') { s.shield--; s.events.push({ e: 'shield', why, x: x ?? s.x, z: z ?? s.z }); return; }
   s.count -= n;
+  if (why !== 'gate') s.hurt = (s.hurt || 0) + n;                 // 疾行錄「毫髮無傷」用：撞擊、首領、門檻彈開的損失（門的減除不算）
   s.events.push({ e: 'loss', n, why, x: x ?? s.x, z: z ?? s.z });
   if (s.count <= 0) { s.phase = 'lose'; s.events.push({ e: 'lose' }); }
 }
@@ -304,6 +305,7 @@ function damage(s, e, dmg, isBoss) {
     s.events.push({ e: 'kill', x: e.x, z: e.z, jade: j });
   } else {
     s.count = Math.min(MAX_COUNT, s.count + e.gift);
+    s.urns = (s.urns || 0) + 1;
     s.events.push({ e: 'urn', x: e.x, z: e.z, n: e.gift });
   }
 }
