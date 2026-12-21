@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 4;
+export const SIM_VER = 5;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -28,6 +28,16 @@ export const AWAKEN = { dmg: 1.15, pierce: 1 };
 export const LAMP = { segs: [1, 4, 7], hp: 0.35 };
 // 靈泉（第 6 輪）：第 3 關起，第 3、5、9 段中間（和福燈的 1、4、7 段錯開）某一條道上有一汪靈泉，走進去分身 +gift（gift ≈ 預期分身 × k）
 export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2 };
+// 首領招式（第 7 輪）：第 4 關起，首領出手時招式和普通落雷交替，一開場（first 秒）就先出招。sweep 連環雷＝三條道照順序落雷（gap 秒一道）；
+// orb 滾地妖珠＝沿著道滾過來（第 10 關起兩顆），射破給靈玉、撞上損失 loss。拖過 rage 秒後只剩全場攻擊。
+export const BOSS_MOVES = ['sweep', 'orb'];
+export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbHp: 0.05, orbLoss: 0.18, rage: 24 };
+/** 這隻首領第 n 次出手用哪一招（null = 普通落雷） */
+export function bossMove(level, n) {
+  if (level < MOVE.from || n % 2 !== 1) return null;
+  const i = level - 1 + (level >= MOVE.both ? (n - 1) / 2 : 0);   // 第 13 關起兩招輪流用
+  return BOSS_MOVES[i % BOSS_MOVES.length];
+}
 
 export const HEROES = [
   { id: 'chili',     weapon: 'fire',    fox: 'fox_fire_0',    price: 0,    color: '#ff7a45' },
@@ -241,7 +251,7 @@ export function createRun(level, opt = {}) {
     magnet: hero.id === 'zhuling' ? 3 : 0,             // 靈玉拾取範圍
     shield: hero.id === 'feiying' ? 1 : 0, volley: 0,  // 護盾：擋掉下一次損失（門的減除不算）
     ents: lv.ents, head: 0, shots: [], jade: 0, kills: 0,
-    phase: 'run', boss: { ...lv.boss, hpMax: lv.boss.hp, x: 0, z: lv.length, r: 1.5, t: 0, next: 2.2, tele: null, n: 0 },
+    phase: 'run', boss: { ...lv.boss, hpMax: lv.boss.hp, x: 0, z: lv.length, r: 1.5, t: 0, next: level >= MOVE.from ? MOVE.first : 2.2, tele: null, n: 0 },
     events: [],
   };
 }
@@ -259,8 +269,8 @@ function lose(s, n, why, x, z) {
   if (s.count <= 0) { s.phase = 'lose'; s.events.push({ e: 'lose' }); }
 }
 
-/** 子彈打得到的東西：異獸、寶甕、福燈 */
-const target = e => (e.k === 'foe' || e.k === 'urn' || e.k === 'lamp') && !e.dead;
+/** 子彈打得到的東西：異獸、寶甕、福燈、首領的妖珠 */
+const target = e => (e.k === 'foe' || e.k === 'orb' || e.k === 'urn' || e.k === 'lamp') && !e.dead;
 /** 武器覺醒了沒（到最高等級） */
 export const awakened = wlv => wlv >= MAX_WLV;
 
@@ -283,6 +293,10 @@ function damage(s, e, dmg, isBoss) {
     const j = Math.max(1, Math.round(e.v * s.jadeMul));
     s.jade += j; s.lamps++;
     s.events.push({ e: 'lamp', x: e.x, z: e.z, jade: j });
+  } else if (e.k === 'orb') {
+    const j = Math.max(1, Math.round(e.v * s.jadeMul));
+    s.jade += j; s.orbs = (s.orbs || 0) + 1;
+    s.events.push({ e: 'orbdie', x: e.x, z: e.z, jade: j });
   } else if (e.k === 'foe') {
     s.kills++;
     const j = Math.max(1, Math.round(e.pow * 0.25 * s.jadeMul));
@@ -371,24 +385,45 @@ function stepBoss(s) {
   const B = s.boss;
   B.t += DT;
   B.x = 1.5 * Math.sin(B.t * 0.9);
+  for (const e of s.ents) if (e.k === 'orb' && !e.dead) e.z -= MOVE.orbSpd * DT;
   if (B.tele) {
-    B.tele.t -= DT;
-    if (B.tele.t <= 0) {
-      const lanes = B.tele.lanes;
+    // parts：還沒落下的雷，照時間先後；普通落雷只有一段，連環雷三段
+    for (const p of B.tele.parts) p.t -= DT;
+    while (B.tele && B.tele.parts[0].t <= 0) {
+      const { lanes } = B.tele.parts.shift();
       s.events.push({ e: 'strike', lanes });
-      if (lanes.includes(laneOf(s.x))) lose(s, Math.max(2, s.count * 0.25) * s.guard, 'boss');
-      B.tele = null;
+      if (lanes.includes(laneOf(s.x))) lose(s, Math.max(2, s.count * (B.tele.move ? 0.2 : 0.25)) * s.guard, 'boss');
+      if (!B.tele.parts.length) B.tele = null;
     }
   } else if (B.t >= B.next) {
     B.n++;
-    const rage = B.t > 24;                       // 拖太久：全場都打，保證會結束
+    const rage = B.t > MOVE.rage;                       // 拖太久：全場都打，保證會結束
     const r = rng32(s.level * 131 + B.n * 17)();
+    const move = rage ? null : bossMove(s.level, B.n);
+    const wait = Math.max(1.7, 2.7 - s.level * 0.04);
+    if (move === 'sweep') {
+      // 從離玩家近的那一側開始掃：退到遠的一側，等前面落完再換回來
+      const order = s.x <= 0 ? [0, 1, 2] : [2, 1, 0];
+      B.tele = { move, parts: order.map((l, i) => ({ lanes: [l], t: 1.1 + i * MOVE.gap, t0: 1.1 + i * MOVE.gap })) };
+      B.next = B.t + wait + 2 * MOVE.gap;
+      s.events.push({ e: 'move', move, x: B.x, z: B.z }, { e: 'tele', lanes: order });
+      return;
+    }
+    if (move === 'orb') {
+      const l0 = laneOf(s.x), ls = [l0];
+      if (s.level >= 10) ls.push((l0 + 1 + Math.floor(r * 2)) % 3);
+      const hp = B.hpMax * MOVE.orbHp;
+      for (const l of ls) s.ents.push({ k: 'orb', z: B.z - 1.2, x: laneX(l), hp, hpMax: hp, r: 0.7, v: 4 + Math.floor(s.level / 2), dead: false });
+      B.next = B.t + wait + 0.6;
+      s.events.push({ e: 'move', move, x: B.x, z: B.z });
+      return;
+    }
     let lanes;
     if (rage) lanes = [0, 1, 2];
-    else if (s.level >= 5 && B.n % 3 === 0) { const safe = Math.floor(r * 3); lanes = [0, 1, 2].filter(i => i !== safe); }
+    else if (s.level >= 5 && B.n % 4 === 0) { const safe = Math.floor(r * 3); lanes = [0, 1, 2].filter(i => i !== safe); }
     else lanes = [B.n % 2 ? laneOf(s.x) : Math.floor(r * 3)];
-    B.tele = { lanes, t: 1.1, t0: 1.1 };
-    B.next = B.t + Math.max(1.7, 2.7 - s.level * 0.04);
+    B.tele = { move: null, parts: [{ lanes, t: 1.1, t0: 1.1 }] };
+    B.next = B.t + wait;
     s.events.push({ e: 'tele', lanes });
   }
 }
@@ -431,6 +466,11 @@ export function step(s, targetX) {
       if (!e.dead && Math.abs(e.z - s.z) < 0.7 && Math.abs(e.x - s.x) < e.r + R) {
         e.dead = true;
         lose(s, Math.ceil(e.pow * e.hp / e.hpMax * s.bump), 'foe', e.x, e.z);
+      }
+    } else if (e.k === 'orb') {
+      if (!e.dead && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R * 0.4) {
+        e.dead = true;
+        lose(s, Math.max(2, s.count * MOVE.orbLoss) * s.guard, 'orb', e.x, e.z);
       }
     } else if (e.k === 'rock') {
       if (!e.hit && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R * 0.6) {
@@ -479,8 +519,14 @@ export function botTarget(s) {
   if (s.phase === 'boss') {
     const B = s.boss;
     if (B.tele) {
-      const safe = [0, 1, 2].filter(i => !B.tele.lanes.includes(i));
+      const safe = [0, 1, 2].filter(i => !B.tele.parts[0].lanes.includes(i));
       if (safe.length) return laneX(safe.reduce((a, b) => (Math.abs(laneX(b) - B.x) < Math.abs(laneX(a) - B.x) ? b : a)));
+    }
+    // 妖珠滾近了還沒射破就讓開
+    const orbs = s.ents.filter(e => e.k === 'orb' && !e.dead && e.z > s.z - 1 && e.z - s.z < 5);
+    if (orbs.length) {
+      const free = [0, 1, 2].filter(i => orbs.every(o => laneOf(o.x) !== i));
+      return laneX(free.reduce((a, b) => (Math.abs(laneX(b) - s.x) < Math.abs(laneX(a) - s.x) ? b : a)));
     }
     return B.x;
   }

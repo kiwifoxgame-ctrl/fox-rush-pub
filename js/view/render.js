@@ -6,6 +6,7 @@ import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
 import { lantern, tree, gift, hat, holly, hatPlace } from './xmas.js';
 import { springPool, springBeam } from './spring.js';
+import { demonOrb, snowOrb } from './orb.js';
 
 const PAL = {
   meadow:  { sky: ['#6fbdf5', '#dff4ff'], haze: '#d9f0dc', road: '#e9d8a8', orb: '#fff7c9', hill: '#7fb98a' },
@@ -265,6 +266,11 @@ export class View {
       else if (e.e === 'jade') sfx('sfx_coin');
       else if (e.e === 'shot') sfx(SHOT_SFX[e.w] || 'sfx_shot');
       else if (e.e === 'boss') sfx('sfx_boss');
+      else if (e.e === 'move') { this.floats.push({ str: t(e.move === 'orb' && this.xmas ? 'mv_snow' : 'mv_' + e.move), col: '#ffd28a', x: 0, y: 5.4, z: e.z, life: 1.4, big: 1 }); this.shake = Math.max(this.shake, 0.3); sfx('sfx_boss'); }
+      else if (e.e === 'orbdie') {   // 妖珠（雪球）射破：碎光＋靈玉
+        for (let i = 0; i < 12; i++) this.puff(e.x, 0.9, e.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.6);
+        this.floats.push({ str: t('orbJade', { n: e.jade }), col: '#ffe08a', x: e.x, y: 2, z: e.z, life: 0.9 }); sfx('sfx_kill');
+      }
       else if (e.e === 'strike') { this.strike = { lanes: e.lanes, life: 0.35 }; this.shake = 0.7; sfx('sfx_thunder'); }
       else if (e.e === 'bossdie') { for (let i = 0; i < 5; i++) this.fx.push({ k: 'burst', x: e.x + (Math.random() - 0.5) * 3, y: 1 + Math.random() * 3, z: e.z, life: 0.5 + i * 0.1, t0: 0.5 + i * 0.1, size: 4 }); sfx('sfx_clear'); }
     }
@@ -308,6 +314,7 @@ export class View {
       else if (e.k === 'urn') { if (!e.dead) this.unitItem(e, 4, 1.3); }
       else if (e.k === 'jade') { if (!e.got) this.item(e.z, 5, e); }
       else if (e.k === 'lamp') { if (!e.dead) this.unitItem(e, 11, 0.9); }
+      else if (e.k === 'orb') { if (!e.dead && s.phase === 'boss') this.unitItem(e, 13, 1.4); }
       else if (e.k === 'spring') { if (!e.got) this.item(e.z, 12, e); }
     }
     if (s.phase !== 'win') {
@@ -370,6 +377,14 @@ export class View {
       }
       case 5: { const e = it.e, p = this.proj(e.x, 0.5 + Math.sin(this.time * 5 + e.z) * 0.15, e.z); if (p) this.spr('jade', p[0], p[1], p[2] * 0.7, 1); break; }
       case 6: this.boss(s); break;
+      case 13: {   // 首領的滾地妖珠（聖誕祭是綁紅緞帶的大雪球），邊滾邊轉
+        const e = it.e, k = it.s, d = k * 1.55, rot = -e.z * 1.1, id = this.xmas ? 'osnow' : 'orb';
+        if (!this.orbC) this.orbC = this.xmas ? snowOrb() : demonOrb();
+        const f = this.dyn.get(id, this.orbC.width, this.orbC.height, g => g.drawImage(this.orbC, 0, 0));
+        this.blit(this.dyn.c, f, it.x, it.y - d * 0.45, d, 1, rot);
+        this.bar(it.x, it.y, k, 1.75, e.hp / e.hpMax, '#ff9a2e');
+        break;
+      }
       case 12: {   // 靈泉（同 GL 版）
         const e = it.e, p = this.proj(e.x, 0, e.z); if (!p) break;
         const k = p[2], fade = Math.min(1, (s.z + FAR - e.z) / 15); if (k < 1.2 || fade <= 0) break;
@@ -635,19 +650,22 @@ export class View {
     if (this.xmas) this.xhat(B.sprite, p[0], p[1] - p[2] * (0.25 + bob), p[2] * 4.6 * a);
   }
   telegraph(s) {
-    const g = this.g, B = s.boss, lanes = B.tele ? B.tele.lanes : this.strike ? this.strike.lanes : null;
-    if (!lanes || s.phase !== 'boss') return;
-    const f = B.tele ? 1 - B.tele.t / B.tele.t0 : 1, flashOnly = this.strike && !B.tele;
-    g.beginPath();
-    for (const i of lanes) { const x0 = -ROAD + i * 2; this.quad(x0, x0 + 2, s.z - 4, B.z - 1, 0.02); }
-    if (flashOnly) { g.fillStyle = '#fff0c8'; this.A(Math.max(0, Math.min(1, this.strike.life * 2.5))); g.fill(); }
-    else { g.fillStyle = '#ff1e32'; this.A(Math.max(0, Math.min(1, 0.18 + 0.3 * f + 0.1 * Math.sin(this.time * 20)))); g.fill(); this.A(0.8); g.strokeStyle = '#ffdcdc'; g.lineWidth = 2 * this.dpr; g.stroke(); }
-    this.A(1);
-    if (flashOnly) {
+    const g = this.g, B = s.boss; if (s.phase !== 'boss') return;
+    const lane = i => { const x0 = -ROAD + i * 2; this.quad(x0, x0 + 2, s.z - 4, B.z - 1, 0.02); };
+    // 最先落下的那段最紅；連環雷後面幾段淡一點，看得出順序
+    if (B.tele) B.tele.parts.forEach((p, j) => {
+      g.beginPath(); for (const i of p.lanes) lane(i);
+      const f = 1 - p.t / p.t0, al = j ? 0.14 : 0.22 + 0.3 * f + 0.1 * Math.sin(this.time * 20);
+      g.fillStyle = j ? '#ff9a2e' : '#ff1e32'; this.A(Math.max(0, Math.min(1, al))); g.fill();
+      this.A(j ? 0.45 : 0.8); g.strokeStyle = '#ffdcdc'; g.lineWidth = 2 * this.dpr; g.stroke();
+    });
+    if (this.strike) {
+      g.beginPath(); for (const i of this.strike.lanes) lane(i);
+      g.fillStyle = '#fff0c8'; this.A(Math.max(0, Math.min(1, this.strike.life * 2.5))); g.fill();
       this.A(Math.min(1, this.strike.life * 4));
       for (const i of this.strike.lanes) { const p = this.proj(-2 + i * 2, 0, s.z); if (p) this.spr('fx_bolt', p[0], p[1], p[2] * 6); }
-      this.A(1);
     }
+    this.A(1);
   }
 
   squad(s, dt) {

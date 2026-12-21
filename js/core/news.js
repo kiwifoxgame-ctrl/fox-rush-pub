@@ -60,6 +60,16 @@ export const NEWS = [
       ja: ['新要素「霊泉」：ステージ 3 から、道に青玉色の霊泉が毎回 3 か所。その道に入ると分身がすぐ増えます。', '雪夜の聖誕祭：鳥居の上に雪、中央に柊と金の鈴（12/26 まで）。', '公開ウェブ版では、自動プレイや早送りで終えたプレイに霊玉とステージ進行が付かなくなりました。'],
     },
   },
+  {
+    id: 7, date: '2026-12-21',
+    title: { 'zh-Hant': '首領新招式：連環雷與滾地妖珠', 'zh-Hans': '首领新招式：连环雷与滚地妖珠', en: 'New boss moves', ja: 'ボスの新技：連環雷と転がる妖珠' },
+    body: {
+      'zh-Hant': ['第 4 關起首領會用新招式。「連環雷」：三條道照順序落雷，最紅的那條先落，等它落完再換過去。', '「滾地妖珠」：妖珠沿著道滾過來，閃開，或集中火力擊碎拿靈玉。第 10 關起一次兩顆，第 13 關起兩招輪流用。', '雪夜聖誕祭期間（到 12/26），妖珠會變成綁著紅緞帶的大雪球。'],
+      'zh-Hans': ['第 4 关起首领会用新招式。「连环雷」：三条道照顺序落雷，最红的那条先落，等它落完再换过去。', '「滚地妖珠」：妖珠沿着道滚过来，闪开，或集中火力击碎拿灵玉。第 10 关起一次两颗，第 13 关起两招轮流用。', '雪夜圣诞祭期间（到 12/26），妖珠会变成绑着红缎带的大雪球。'],
+      en: ['Bosses learn new moves from stage 4. Chain Lightning: bolts hit the three lanes one after another. The reddest lane goes first, so wait for it to strike, then step in.', 'Rolling Orb: an orb rolls down a lane. Dodge it, or smash it with focused fire for jade. Two at once from stage 10; from stage 13 bosses alternate both moves.', 'During the Yule Fest (until Dec 26), orbs become giant snowballs wrapped in red ribbon.'],
+      ja: ['ステージ 4 からボスが新技を使います。「連環雷」：3 本の道に順番に落雷。いちばん赤い道が先なので、落ちた後に移りましょう。', '「転がる妖珠」：道に沿って妖珠が転がってきます。避けるか、集中攻撃で砕いて霊玉を獲得。ステージ 10 からは 2 個同時、13 からは両方の技を交互に使います。', '雪夜の聖誕祭の期間中（12/26 まで）、妖珠は赤いリボンの大雪玉になります。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);
