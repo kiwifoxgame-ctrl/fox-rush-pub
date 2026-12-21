@@ -14,6 +14,7 @@ import { View as ViewGL, glSupported } from './view/render_gl.js';
 import { xmasOn, giftReady, claimGift, XMAS } from './core/event.js';
 import { featList, featState, readyCount, claimFeat, claimAll, featReached, recordRun } from './core/feats.js';
 import { DAILY, dailyOf, dailyOpen, dailyLevel, dailyReady, claimDaily, dailyRun } from './core/daily.js';
+import { TALE_JADE, taleList, taleOpen, taleRead, taleNew, taleCover, taleStage, taleText, readTale } from './core/tales.js';
 import { lantern, hat } from './view/xmas.js';
 import { Sound } from './view/audio.js';
 
@@ -90,6 +91,7 @@ function refreshHome() {
   const fr = readyCount(save);
   $('featBadge').textContent = fr; $('featBadge').classList.toggle('hidden', !fr); $('btnFeats').setAttribute('aria-label', t('feats'));
   refreshDaily();
+  refreshTales();
   refreshXmas();
   $('btnPlay').textContent = t('play'); $('btnHeroes').textContent = t('heroes'); $('btnUp').textContent = t('upgrades');
 }
@@ -114,9 +116,40 @@ function showDaily() {
     <div class="foot"><button class="btn alt" data-act="close">${t('close')}</button><button class="btn" data-act="daily">${t('dailyGo')}</button></div>`);
 }
 
+// ---------- 行旅圖卷 ----------
+const taleImg = id => `img/tale_${id}.jpg`;
+function refreshTales() {
+  const n = taleNew(save, XMAS_ON), src = taleImg(taleCover(save, XMAS_ON)), im = $('taleCover');
+  $('talesName').textContent = t('talesBtn'); $('btnTales').setAttribute('aria-label', t('tales'));
+  $('taleBadge').textContent = n; $('taleBadge').classList.toggle('hidden', !n);
+  if (im.getAttribute('src') !== src) im.src = src;
+}
+function showTales(keepAt = 0) {
+  openModal(`<h2>${t('tales')}</h2><p class="note center">${t('talesHint', { n: TALE_JADE })}</p><div class="list tgrid">` + taleList(save, XMAS_ON).map(id => {
+    const land = id === 'xmas' ? t('taleYule') : t('th_' + id);
+    if (!taleOpen(save, id, XMAS_ON)) return `<div class="tcard lock"><b>${land}</b><span>${t('dailyLock', { n: taleStage(id) })}</span></div>`;
+    const fresh = !taleRead(save, id);
+    return `<button class="tcard ${fresh ? 'new' : ''} ${id === 'xmas' ? 'yule' : ''}" data-act="tale" data-id="${id}"><img src="${taleImg(id)}" loading="lazy" alt="">
+      <b>${land}</b><span>${taleText(id).title}</span>${fresh ? `<em>${t('talesNew')}</em>` : ''}</button>`;
+  }).join('') + '</div>' + closeBtn());
+  $('panel').querySelector('.list').scrollTop = keepAt;
+}
+let talesAt = 0;   // 從清單點進去、再回清單時停在原處
+function showTale(id) {
+  const list = $('panel').querySelector('.tgrid'); if (list) talesAt = list.scrollTop;
+  const got = readTale(save, id, XMAS_ON);
+  if (got) { commit(); refreshHome(); snd.sfx('sfx_coin'); toast(t('taleGot', { n: got })); }
+  const open = taleList(save, XMAS_ON).filter(x => taleOpen(save, x, XMAS_ON)), i = open.indexOf(id), x = taleText(id);
+  const nav = (j, s, name) => `<button class="round" data-act="tale" data-id="${open[j] || ''}" aria-label="${name}" ${open[j] ? '' : 'disabled'}>${s}</button>`;
+  openModal(`<div class="tale"><div class="tpic"><img src="${taleImg(id)}" alt=""></div>
+    <h2>${x.title}</h2><p class="tland">${id === 'xmas' ? t('taleYule') : t('th_' + id)}</p>${x.body.map(p => `<p class="tp">${p}</p>`).join('')}</div>
+    <div class="foot tnav">${nav(i - 1, '◀', 'previous')}<button class="btn alt" data-act="tales">${t('back')}</button>${nav(i + 1, '▶', 'next')}</div>`);
+}
+
 // ---------- 聖誕祭主畫面：橫幅＋每日紅包、雪與燈籠串、狐仙戴紅帽 ----------
 let xHome = null;
 function refreshXmas() {
+  $('home').classList.toggle('yule', XMAS_ON);   // 雪夜背景圖
   $('xmasBox').classList.toggle('hidden', !XMAS_ON); $('xmasCv').classList.toggle('hidden', !XMAS_ON); $('homeHat').classList.toggle('hidden', !XMAS_ON);
   if (!XMAS_ON) return;
   if (!xHome) { xHome = { lan: lantern(96), hat: hat(160) }; $('homeHat').src = xHome.hat.toDataURL(); }
@@ -247,11 +280,12 @@ function finishRun(delay) {
   // 反饋 #31：公開網頁版用 __fox 機器人／快轉打的局只顯示結果，不給靈玉、不推進關卡（線上檢查仍可跑）
   if (run.assisted && !DEV) res = { ...res, jade: 0, picked: 0, bonus: 0, assisted: true };
   else {
-    const had = featReached(save);
+    const had = featReached(save), tales = taleNew(save, XMAS_ON);
     if (dailyCur) {   // 試煉不推進關卡、不記星數；當天第一次通過給獎
       save.jade += res.jade; save.runs++;
       if (res.win) res.prize = claimDaily(save, dailyCur.day);
     } else applyResult(save, run.level, res);
+    res.tale = taleNew(save, XMAS_ON) > tales;   // 走到新場景，圖卷多一張
     recordRun(save, run, XMAS_ON); commit();
     res.feats = featReached(save) - had;   // 這局新達成幾階
   }
@@ -392,6 +426,7 @@ function showResult(res) {
     ${res.assisted ? `<div class="rnote assist">${t('r_assisted')}</div>` : ''}
     ${!res.win && res.picked > res.jade ? `<div class="rnote">${t('r_jadeHalf', { n: res.picked })}</div>` : ''}
     ${res.feats ? `<div class="rfeat">${t('featNew', { n: res.feats })}</div>` : ''}
+    ${res.tale ? `<div class="rfeat">${t('taleUnlock')}</div>` : ''}
     ${dbl}
     ${res.win ? '' : `<div class="tip">${t('loseTip')}</div>`}
     <div class="foot"><button class="btn alt" data-act="home">${t('home')}</button>
@@ -405,6 +440,8 @@ $('modal').addEventListener('click', e => {
   snd.sfx('sfx_click');
   if (act === 'close') { acctView = ''; closeModal(); }
   else if (act === 'daily') startRun(dailyLevel(save), today());
+  else if (act === 'tale') showTale(id);
+  else if (act === 'tales') showTales(talesAt);
   else if (act === 'account') showAccount(cloud.signedIn ? 'me' : 'bind');
   else if (act === 'feat') gotFeat(claimFeat(save, id));
   else if (act === 'featAll') gotFeat(claimAll(save));
@@ -445,6 +482,7 @@ $('btnPlay').onclick = () => { snd.sfx('sfx_click'); startRun(selLevel); };
 $('btnDaily').onclick = () => { snd.sfx('sfx_click'); showDaily(); };
 $('btnHeroes').onclick = () => { snd.sfx('sfx_click'); showHeroes(); };
 $('btnUp').onclick = () => { snd.sfx('sfx_click'); showUpgrades(); };
+$('btnTales').onclick = () => { snd.sfx('sfx_click'); showTales(); };
 $('btnFeats').onclick = () => { snd.sfx('sfx_click'); showFeats(); };
 $('btnSettings').onclick = () => { snd.sfx('sfx_click'); showSettings(); };
 $('btnShop').onclick = () => { snd.sfx('sfx_click'); showShop(); };

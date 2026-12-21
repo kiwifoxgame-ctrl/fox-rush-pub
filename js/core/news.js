@@ -90,6 +90,16 @@ export const NEWS = [
       ja: ['ホーム画面に「毎日の試練」が登場（ステージ 3 で解放）。毎日コースとルールが変わり、その日の初クリアで霊玉 150（無料）。挑戦は何度でも。', 'ルールは 5 種類が日替わり：獣の大群、疾風、湧き泉、孤高、宝物庫。難しさは進み具合に合わせて変化。', '雪夜の聖誕祭の期間中（12/26 まで）は、試練のコースに贈り物の箱が登場。壊すと分身と霊玉が増えます。', '疾走録に「日々精進」を追加：毎日の試練をクリアした日数を数えます。'],
     },
   },
+  {
+    id: 10, date: '2026-12-22',
+    title: { 'zh-Hant': '行旅圖卷與雪夜主畫面', 'zh-Hans': '行旅图卷与雪夜主画面', en: 'Journey Scroll and a snowy home screen', ja: '旅の絵巻と雪夜のホーム画面' },
+    body: {
+      'zh-Hant': ['主畫面右側多了「圖卷」：十二處場景各有一張圖與一段故事，說的是赤璃為什麼提著燈一路跑，路上又遇見了誰。', '每到一處新場景就翻開一張，已經走過的現在就能讀。第一次讀各得 40 靈玉，免費。', '聖誕限定圖卷「雪夜的禮物」：12/26 前翻開，之後會一直留著。', '雪夜聖誕祭期間，主畫面換上雪夜神社的背景。', '手機橫放時，主畫面按鈕不再超出畫面。'],
+      'zh-Hans': ['主画面右侧多了「图卷」：十二处场景各有一张图与一段故事，说的是赤璃为什么提着灯一路跑，路上又遇见了谁。', '每到一处新场景就翻开一张，已经走过的现在就能读。第一次读各得 40 灵玉，免费。', '圣诞限定图卷「雪夜的礼物」：12/26 前翻开，之后会一直留着。', '雪夜圣诞祭期间，主画面换上雪夜神社的背景。', '手机横放时，主画面按钮不再超出画面。'],
+      en: ['New on the home screen: Tales. Each of the twelve lands has a painting and a short story about why Chili runs with a lantern, and who joins along the way.', 'A tale opens whenever you reach a new land, and the lands you have already visited are ready to read. Your first read of each earns 40 free jade.', 'Yule special tale, "Gifts on a Snowy Night": open it by Dec 26 and it stays in your scroll for good.', 'During the Yule Fest, the home screen shows a shrine on a snowy night.', 'Home screen buttons no longer run off the screen when a phone is held sideways.'],
+      ja: ['ホーム画面の右側に「絵巻」が登場。十二の土地それぞれに一枚の絵と短い物語があり、赤璃が提灯を手に走る理由と、道中の出会いが描かれます。', '新しい土地に着くたびに一枚増えます。すでに訪れた土地の分はすぐ読めます。初めて読むと 1 枚につき霊玉 40（無料）。', '聖誕限定の絵巻「雪夜の贈り物」：12/26 までに開けば、その後もずっと残ります。', '雪夜の聖誕祭の期間中、ホーム画面の背景が雪夜の神社に変わります。', 'スマホを横向きにしたとき、ホーム画面のボタンが画面外にはみ出す問題を修正しました。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

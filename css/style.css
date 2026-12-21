@@ -185,7 +185,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
   border:solid #d8463a;border-width:3px 0;box-shadow:0 -1px 0 1px #7a1e1a,0 1px 0 1px #7a1e1a}
 .round.scroll em{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;font:900 12px/18px sans-serif;
   background:#e02a35;border:1px solid #fff1c9;color:#fff}
-.note.center{text-align:center;margin-bottom:8px}
+.note.center{text-align:center;text-wrap:balance;margin-bottom:8px}
 .seal{flex:none;width:46px;height:46px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:27px;font-weight:900;line-height:1;
   font-family:"DFKai-SB","BiauKai","KaiTi","STKaiti","Kaiti TC","Yu Mincho",serif;color:#ffeeda;background:#6a5a86;
   box-shadow:inset 0 0 0 3px #6a5a86,inset 0 0 0 4.5px currentColor;opacity:.95}
@@ -217,3 +217,46 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .drule.yule{padding:6px 10px;border-radius:10px;font-size:14px;color:#fff1cf;background:rgba(176,28,40,.5);border:1px solid rgba(255,213,106,.55)}
 .dnote{margin:10px 0 0;font-size:13px}
 @media (max-height:700px){.home-bottom{gap:8px}.dbtn{min-height:40px}.lvsel{padding:4px 10px}.btn.big{min-height:54px}}
+
+/* ---------- 行旅圖卷 ---------- */
+.stage-wrap{flex:1;min-height:0;width:100%;max-width:520px;position:relative;display:flex}
+/* 主畫面右側的小掛軸 */
+.tbtn{position:absolute;right:0;bottom:12px;width:70px;padding:0;background:none;display:flex;flex-direction:column;align-items:center;z-index:2;filter:drop-shadow(0 4px 6px rgba(30,12,60,.5))}
+.tbtn i{display:block;width:62px;height:54px;padding:4px 5px;background:#f3e3bd;border:solid #8c2a22;border-width:5px 0;border-radius:2px;position:relative}
+.tbtn i::before,.tbtn i::after{content:"";position:absolute;left:-5px;right:-5px;height:5px;border-radius:3px;background:linear-gradient(90deg,#ffd56a 0 5px,#8c2a22 5px calc(100% - 5px),#ffd56a calc(100% - 5px))}
+.tbtn i::before{top:-5px}.tbtn i::after{bottom:-5px}
+.tbtn i img{width:100%;height:100%;object-fit:cover;display:block}
+.tbtn b{margin-top:3px;padding:1px 9px;border-radius:9px;font-size:13px;white-space:nowrap;color:#fff1cf;background:rgba(35,22,60,.82);border:1px solid rgba(255,236,190,.85)}
+.tbtn em{position:absolute;top:-9px;right:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;font:900 12px/18px sans-serif;background:#e02a35;border:1px solid #fff1c9;color:#fff}
+.tbtn:active{transform:translateY(2px)}
+.panel .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;padding-bottom:18px}
+.tcard{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;gap:2px;padding:6px 9px;height:118px;border-radius:12px;overflow:hidden;background:#1d1535;border:2px solid rgba(255,233,184,.6);text-align:left}
+.tcard img,.tpic img,.tbtn img{pointer-events:none}
+.tcard img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tcard::after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,rgba(20,8,40,.9))}
+.tcard b,.tcard span{position:relative;z-index:1;text-shadow:0 1px 3px #000}
+.tcard b{font-size:15px;line-height:1.15;color:#fff6d8}
+.tcard span{font-size:12px;line-height:1.25;color:#ffd98a}
+.tcard em{position:absolute;top:6px;right:6px;z-index:1;padding:1px 8px;border-radius:9px;font:900 12px/17px sans-serif;background:#e02a35;border:1px solid #fff1c9;color:#fff}
+.tcard.new{border-color:#ffd24a}
+.tcard.yule{border-color:#ff8f7a;grid-column:1/-1;height:128px}.tcard.yule img{object-position:50% 46%}
+.tcard.lock{background:repeating-linear-gradient(135deg,#2a1d52 0 10px,#2f225b 10px 20px);border-style:dashed;border-color:rgba(255,233,184,.3)}
+.tcard.lock b,.tcard.lock span{opacity:.7}
+.tpic{margin:-4px 0 12px;padding:7px 0;border:solid #8c2a22;border-width:7px 0;border-radius:4px;background:#f3e3bd;box-shadow:0 0 0 1px #ffd56a}
+.tpic img{display:block;width:100%;aspect-ratio:960/549;object-fit:cover}
+.panel .tale h2{margin:0}
+.tland{margin:2px 0 10px;text-align:center;font-size:13px;color:#ffd98a}
+.tp{margin:0 0 10px;font-size:15.5px;line-height:1.7;color:#fff4de}
+.tnav{align-items:center}
+.panel:has(.tale){display:flex;flex-direction:column;overflow:hidden}
+.panel .tale{flex:1 1 auto;min-height:0;overflow:auto;touch-action:pan-y;padding-top:5px}
+.panel:has(.tale) .foot,.panel:has(.tgrid) .foot{flex:none}
+@media (min-width:700px) and (min-height:600px){.panel:has(.tale){max-width:600px}.panel:has(.tgrid){max-width:640px}.panel .tgrid{grid-template-columns:1fr 1fr 1fr}.tp{font-size:16px}.tpic img{max-height:36vh}}
+/* 橫放的手機：下方按鈕排成兩欄（原本會超出畫面），掛軸靠右 */
+@media (orientation:landscape) and (max-height:560px){#home .stage-wrap{position:static}.tbtn{right:24px;bottom:158px}
+  .home-bottom{max-width:760px;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;align-items:center}.home-bottom .btn.big{min-height:58px}.lvinfo em:empty{display:none}#btnAdStart{grid-column:1/-1;margin:0;justify-self:center}
+  .stars{font-size:32px;margin:0 0 2px}.panel h2{margin-bottom:6px}.rrow{padding:4px 6px;font-size:16px}.rfeat{margin-top:6px;padding:4px 10px}.panel .foot{margin-top:10px}
+  .panel:has(.tale){max-width:760px}.panel .tale{display:grid;grid-template-columns:46% 1fr;column-gap:16px;align-content:start}.tale .tpic{grid-row:1/9;align-self:start}.panel:has(.tgrid){max-width:760px}.panel .tgrid{grid-template-columns:repeat(4,1fr)}.tcard.yule{grid-column:span 2;height:118px}}
+/* 聖誕祭：雪夜背景 */
+#home.yule{background-image:url(../img/bg_xmas.jpg)}
+@media (min-aspect-ratio:1/1){#home.yule{background-image:linear-gradient(90deg,rgba(18,14,44,.45),rgba(18,14,44,0) 30%,rgba(18,14,44,0) 70%,rgba(18,14,44,.45)),url(../img/bg_xmas_pc.jpg)}}

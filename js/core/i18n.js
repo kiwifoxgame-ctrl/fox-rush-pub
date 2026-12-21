@@ -266,6 +266,14 @@ export const DICT = {
   fd_lamps: ['射破 {n} 盞聖誕福燈', '射破 {n} 盏圣诞福灯', 'Pop {n} Yule lanterns', '聖誕の福灯を {n} 個撃つ'],
   fn_snow: ['聖誕限定：雪球', '圣诞限定：雪球', 'Yule: Snowballs', '聖誕限定：雪玉'],
   fd_snow: ['擊碎 {n} 顆首領的大雪球', '击碎 {n} 颗首领的大雪球', 'Smash {n} giant snowballs', 'ボスの大雪玉を {n} 個砕く'],
+  // 行旅圖卷（故事本文在 tales.js）
+  tales: ['行旅圖卷', '行旅图卷', 'Journey Scroll', '旅の絵巻'],
+  talesBtn: ['圖卷', '图卷', 'Tales', '絵巻'],
+  talesHint: ['每到一處新場景就多一張圖卷，第一次讀各得 {n} 靈玉。', '每到一处新场景就多一张图卷，第一次读各得 {n} 灵玉。', 'Reach a new land to open its tale. Your first read of each earns {n} jade.', '新しい土地に着くと絵巻が増える。初めて読むと霊玉 {n}。'],
+  talesNew: ['未讀', '未读', 'New', '未読'],
+  taleGot: ['讀完圖卷：靈玉 +{n}', '读完图卷：灵玉 +{n}', 'Tale read: +{n} jade', '絵巻を読んだ：霊玉 +{n}'],
+  taleUnlock: ['行旅圖卷翻開新的一張', '行旅图卷翻开新的一张', 'A new tale opens in your Journey Scroll', '旅の絵巻に新しい一枚'],
+  taleYule: ['聖誕限定', '圣诞限定', 'Yule special', '聖誕限定'],
   // 聖誕祭（12/20–12/26）
   xmasTitle: ['🎄 雪夜聖誕祭', '🎄 雪夜圣诞祭', '🎄 Snowy Yule Fest', '🎄 雪夜の聖誕祭'],
   xmasGift: ['🧧 紅包 +{n}', '🧧 红包 +{n}', '🎁 Gift +{n}', '🎁 プレゼント +{n}'],
