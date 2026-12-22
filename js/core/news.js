@@ -110,6 +110,16 @@ export const NEWS = [
       ja: ['ボスが三つ目の技「妖群召喚」を覚えました。小妖の列が隊列に向かって歩いてきます。空いている道は一本だけ。', '空いた道に入ればかわせます。小妖を倒せば撃破数と霊玉に。ステージ 10 からは二列目も続き、空きの道は別の場所です。', 'ステージ 4 から、ボスは連環雷・転がる妖珠・妖群召喚を順番に使います。', '雪夜の聖誕祭の期間中は、呼び出された小妖も赤い帽子をかぶり、雪を巻き上げて現れます。'],
     },
   },
+  {
+    id: 12, date: '2026-12-22',
+    title: { 'zh-Hant': '每日試煉新規則：結界陣', 'zh-Hans': '每日试炼新规则：结界阵', en: 'New Daily Trial: Barrier Run', ja: '毎日の試練に新ルール：結界の道' },
+    body: {
+      'zh-Hant': ['每日試煉多了第六種規則「結界陣」：沿路多了人數結界，門檻較低、大獎多半是乘法，人不夠會被彈開。', '六種規則每天輪替一種。', '雪夜聖誕祭期間打倒首領，會灑出一陣禮物雨，祝你聖誕快樂！'],
+      'zh-Hans': ['每日试炼多了第六种规则「结界阵」：沿路多了人数结界，门槛较低、大奖多半是乘法，人不够会被弹开。', '六种规则每天轮替一种。', '雪夜圣诞祭期间打倒首领，会洒出一阵礼物雨，祝你圣诞快乐！'],
+      en: ['Daily Trials get a sixth rule, Barrier Run: squad barriers line the road with lower bars and mostly multiplier prizes — come up short and you bounce off.', 'The six rules rotate one per day.', 'During the Yule Fest, defeating a boss now sets off a shower of gifts. Merry Christmas!'],
+      ja: ['毎日の試練に六つ目のルール「結界の道」：道に人数結界が並び、条件は低めで大当たりはたいてい掛け算。足りないと弾かれます。', '六つのルールが一日ずつ交代します。', '雪夜の聖誕祭の期間中は、ボスを倒すと贈り物が降り注ぎます。メリークリスマス！'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

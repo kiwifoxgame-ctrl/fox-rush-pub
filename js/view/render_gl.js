@@ -268,10 +268,19 @@ export class View {
         this.floats.push({ str: t('orbJade', { n: e.jade }), col: '#ffe08a', x: e.x, y: 2, z: e.z, life: 0.9 }); sfx('sfx_kill');
       }
       else if (e.e === 'strike') { this.strike = { lanes: e.lanes, life: 0.35 }; this.shake = 0.7; sfx('sfx_thunder'); }
-      else if (e.e === 'bossdie') { for (let i = 0; i < 5; i++) this.fx.push({ k: 'burst', x: e.x + (Math.random() - 0.5) * 3, y: 1 + Math.random() * 3, z: e.z, life: 0.5 + i * 0.1, t0: 0.5 + i * 0.1, size: 4 }); sfx('sfx_clear'); }
+      else if (e.e === 'bossdie') { for (let i = 0; i < 5; i++) this.fx.push({ k: 'burst', x: e.x + (Math.random() - 0.5) * 3, y: 1 + Math.random() * 3, z: e.z, life: 0.5 + i * 0.1, t0: 0.5 + i * 0.1, size: 4 }); if (this.xmas) this.giftRain(e); sfx('sfx_clear'); }
     }
     if (s.count > this.lastCount) { this.floats.push({ str: '+' + (s.count - this.lastCount), col: '#7dff8a', x: s.x, y: 2.6, z: s.z, life: 0.9 }); this.pop = 1; }
     this.lastCount = s.count;
+  }
+  /** 聖誕祭：打倒首領時禮物盒從首領身上往四周拋出（只動畫面） */
+  giftRain(e) {
+    for (let i = 0; i < 12; i++) {
+      const life = 1.9 + Math.random() * 0.5;
+      this.fx.push({ k: 'p', xg: 1, spr: 'gift' + (i % 3), x: e.x + (Math.random() - 0.5) * 2, y: 2.5 + Math.random() * 2, z: e.z - 1, vx: (Math.random() - 0.5) * 6, vy: 5 + Math.random() * 4, vz: -5 - Math.random() * 7, g: 7, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 5, life, t0: life, size: 0.9 + Math.random() * 0.4 });
+    }
+    for (let i = 0; i < 16; i++) this.puff(e.x + (Math.random() - 0.5) * 3, 2 + Math.random() * 2, e.z, i % 2 ? 'fx_snow' : 'spark', 1);
+    this.floats.push({ str: t('xmasBoss'), col: '#ffd24a', x: 0, y: 5.6, z: e.z, life: 1.8, big: 1 });
   }
   puff(x, y, z, spr, life = 0.6) {
     this.fx.push({ k: 'p', spr, x, y, z, vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.5) * 2, life, t0: life, size: 0.35 + Math.random() * 0.3 });
@@ -323,7 +332,7 @@ export class View {
     ord.sort(byFar);
     for (let i = 0; i < ord.length; i++) this.drawItem(ord[i], s);
     for (const o of add) { if (o.k) this.effect(o); else this.shot(o, 'add'); }
-    this.fx = this.fx.filter(f => { f.life -= dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.vy -= 9 * dt; } return f.life > 0; });
+    this.fx = this.fx.filter(f => { f.life -= dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.vy -= (f.g ?? 9) * dt; if (f.vr) f.rot += f.vr * dt; } return f.life > 0; });
     this.ambient(s);
     if (this.xmas) this.ambient(s, XSNOW);
     this.floaters(dt); this.countPill(s); this.bossBar(s);
@@ -389,7 +398,7 @@ export class View {
         this.text('+' + e.v, p[0] + k * 0.18, p[1] - k * 2.5, k * 0.5, '#ffd24a', 'rgba(40,20,10,.85)');
         break;
       }
-      case 10: { const f = it.e, p = this.proj(f.x, f.y, f.z); if (p) this.spr(f.spr, p[0], p[1], p[2] * f.size, 1, 0, Math.min(1, f.life / f.t0 * 2)); break; }
+      case 10: { const f = it.e, p = this.proj(f.x, f.y, f.z); if (p) { const a = Math.min(1, f.life / f.t0 * 2); if (f.xg) this.xspr(f.spr, p[0], p[1] + p[2] * f.size / 2, p[2] * f.size, f.rot, a); else this.spr(f.spr, p[0], p[1], p[2] * f.size, 1, 0, a); } break; }
     }
   }
 

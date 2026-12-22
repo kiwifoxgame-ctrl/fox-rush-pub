@@ -35,9 +35,10 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2 };
 export const BOSS_MOVES = ['sweep', 'orb', 'call'];
 export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbHp: 0.05, orbLoss: 0.18, rage: 24, callHp: 0.03, callPow: 0.08, callRow: 2.4 };
 // 每日試煉（第 9 輪）的規則，只在 createRun(level, { trial }) 時生效，一般關卡完全不變：
-// horde 獸潮＝每群異獸後面再跟一群；swift 疾風＝跑得更快、靈玉更多；tide 泉湧＝每段都有靈泉但異獸更硬；lone 孤膽＝分身少、武器高級；vault 寶庫＝滿路寶甕靈玉、首領更硬
-export const TRIALS = ['horde', 'swift', 'tide', 'lone', 'vault'];
-export const TRIAL = { horde: { extra: 0.4 }, swift: { spd: 1.3, jade: 1.3 }, tide: { hp: 1.3 }, lone: { start: 0.4, wlv: 3 }, vault: { boss: 1.3 } };
+// horde 獸潮＝每群異獸後面再跟一群；swift 疾風＝跑得更快、靈玉更多；tide 泉湧＝每段都有靈泉但異獸更硬；lone 孤膽＝分身少、武器高級；vault 寶庫＝滿路寶甕靈玉、首領更硬；
+// ward 結界陣（第 12 輪）＝岩石／寶甕那段改成人數結界、武器段也一律是結界，大獎多半是乘法、門檻略低（need 倍率）
+export const TRIALS = ['horde', 'swift', 'tide', 'lone', 'vault', 'ward'];
+export const TRIAL = { horde: { extra: 0.4 }, swift: { spd: 1.3, jade: 1.3 }, tide: { hp: 1.3 }, lone: { start: 0.4, wlv: 3 }, vault: { boss: 1.3 }, ward: { need: 0.85, mul: 0.75 } };
 // 聖誕禮盒：聖誕祭期間的每日試煉，每隔一段路旁多一盒（打破加分身＋靈玉）
 export const GIFTBOX = { hp: 0.3, k: 0.08, jade: 5 };
 /** 這隻首領第 n 次出手用哪一招（null = 普通落雷） */
@@ -164,8 +165,8 @@ export function genLevel(level, opt = {}) {
       if (gs[0] === gs[1]) gs[1] = mk('lvl', 1);
     } else if (kind === 'thr') {
       // 人數門檻：夠多才拿得到大獎，不夠會被彈開
-      const need = Math.max(4, Math.round(est * rr(0.7, 1.0)));
-      const prize = r() < 0.5 && est < cap ? mk('mul', level > 4 && r() < 0.3 ? 3 : 2, need) : mk('lvl', 1, need);
+      const need = Math.max(4, Math.round(est * rr(0.7, 1.0) * (T === 'ward' ? TRIAL.ward.need : 1)));
+      const prize = r() < (T === 'ward' ? TRIAL.ward.mul : 0.5) && est < cap ? mk('mul', level > 4 && r() < 0.3 ? 3 : 2, need) : mk('lvl', 1, need);
       gs = [prize, mk('add', Math.max(2, Math.round(addV() * 0.5)))];
     }
     if (level >= 4 && r() < 0.35 && kind !== 'thr') gs.push(r() < 0.5 ? bad() : good());
@@ -225,8 +226,9 @@ export function genLevel(level, opt = {}) {
     else if (m === 1 || m === 4) { foeRow(z); if (T === 'horde') foeRow(z + 9, TRIAL.horde.extra); }
     else if (m === 2) gateRow(z, r() < 0.5 ? 'tricky' : 'easy');
     else if (m === 3 && T === 'vault') { urnRow(z - 4); urnRow(z + 8); }
+    else if (m === 3 && T === 'ward') gateRow(z, 'thr');
     else if (m === 3) (r() < 0.5 ? rockRow : urnRow)(z);
-    else if (m === 5) gateRow(z, level >= 2 && r() < 0.55 ? 'thr' : 'weapon');
+    else if (m === 5) gateRow(z, level >= 2 && (r() < 0.55 || T === 'ward') ? 'thr' : 'weapon');
     else gateRow(z, r() < 0.2 && level > 2 ? 'bad' : r() < 0.5 ? 'weapon' : 'easy');
   }
   // 福燈另外用一條亂數，不影響原本關卡的排法
