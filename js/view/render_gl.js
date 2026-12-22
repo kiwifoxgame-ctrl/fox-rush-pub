@@ -8,6 +8,7 @@ import { ATLAS } from './atlas.js';
 import { lantern, tree, gift, hat, holly, snowcap, hatPlace } from './xmas.js';
 import { springPool, springBeam } from './spring.js';
 import { demonOrb, snowOrb } from './orb.js';
+import { galeFrame, galeMark, GALE_FRAMES } from './gale.js';
 import { PAL, AMB, XSNOW, GATE_COL, SHOT_SPR, SHOT_ROT, SHOT_SFX, FONT, MAX_SHOWN, CAM_H, D0, FAR, loadImage, hash, gateLabel } from './render.js';
 import { Application, Container, Sprite, Texture, Rectangle, Graphics, MeshSimple, BitmapText } from '../lib/pixi.min.js';
 
@@ -259,10 +260,11 @@ export class View {
       else if (e.e === 'jade') sfx('sfx_coin');
       else if (e.e === 'shot') sfx(SHOT_SFX[e.w] || 'sfx_shot');
       else if (e.e === 'boss') sfx('sfx_boss');
-      else if (e.e === 'move') { this.floats.push({ str: t(e.move === 'orb' && this.xmas ? 'mv_snow' : 'mv_' + e.move), col: '#ffd28a', x: 0, y: 5.4, z: e.z, life: 1.4, big: 1 }); this.shake = Math.max(this.shake, 0.3); sfx('sfx_boss'); }
+      else if (e.e === 'move') { this.floats.push({ str: t(this.xmas && (e.move === 'orb' || e.move === 'gale') ? (e.move === 'orb' ? 'mv_snow' : 'mv_galex') : 'mv_' + e.move), col: '#ffd28a', x: 0, y: 5.4, z: e.z, life: 1.4, big: 1 }); this.shake = Math.max(this.shake, 0.3); sfx('sfx_boss'); }
       else if (e.e === 'call') {   // 喚妖群：每隻小妖落地處一圈妖光＋煙
         for (const c of e.pos) { this.fx.push({ k: 'ring', x: c.x, y: 0.5, z: c.z, life: 0.5, t0: 0.5, size: 3 }); for (let i = 0; i < 4; i++) this.puff(c.x, 0.8, c.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.5); }
       }
+      else if (e.e === 'galehit') { for (let i = 0; i < 14; i++) this.puff(e.x + (Math.random() - 0.5) * 1.6, 0.4 + Math.random() * 2, e.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.7); }   // 旋風捲過：火星／雪片四散
       else if (e.e === 'orbdie') {   // 妖珠（雪球）射破：碎光＋靈玉
         for (let i = 0; i < 12; i++) this.puff(e.x, 0.9, e.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.6);
         this.floats.push({ str: t('orbJade', { n: e.jade }), col: '#ffe08a', x: e.x, y: 2, z: e.z, life: 0.9 }); sfx('sfx_kill');
@@ -316,6 +318,7 @@ export class View {
       else if (e.k === 'jade') { if (!e.got) this.item(e.z, 5, e); }
       else if (e.k === 'lamp') { if (!e.dead) this.unitItem(e, 11, 0.9, shadows); }
       else if (e.k === 'orb') { if (!e.dead && s.phase === 'boss') this.unitItem(e, 13, 1.4, shadows); }
+      else if (e.k === 'gale') { if (!e.dead && s.phase === 'boss') this.unitItem(e, 14, 1.6, shadows); }
       else if (e.k === 'spring') { if (!e.got) this.item(e.z, 12, e); }
     }
     if (s.phase !== 'win') { const p = this.proj(s.boss.x, 0, s.boss.z); if (p) { shadows.push(p[0], p[1] + p[2] * 0.2, p[2] * 1.4, 0); this.item(s.boss.z, 6, null); } }
@@ -368,6 +371,13 @@ export class View {
         if (!this.tex[id]) this.tex[id] = Texture.from(this.xmas ? snowOrb() : demonOrb());
         this.sp(this.tex[id], it.x, it.y - d * 0.45, d, d, 1, rot);
         this.bar(it.x, it.y, k, 1.75, e.hp / e.hpMax, 0xff9a2e);
+        break;
+      }
+      case 14: {   // 狐火旋風（聖誕祭是雪旋風）：四格轉動
+        const k = it.s, fi = Math.floor(this.time * 14) % GALE_FRAMES, id = (this.xmas ? 'galex' : 'gale') + fi, hh = k * 2.7;
+        if (!this.tex[id]) this.tex[id] = Texture.from(galeFrame(fi / GALE_FRAMES, this.xmas));
+        const tx = this.tex[id], ww = hh * tx.width / tx.height;
+        this.sp(tx, it.x, it.y - hh * 0.43, ww, hh);
         break;
       }
       case 12: {   // 靈泉：路面上一汪青玉泉＋光柱＋「+N」
@@ -610,6 +620,16 @@ export class View {
       const f = 1 - p.t / p.t0, al = j ? 0.14 : 0.22 + 0.3 * f + 0.1 * Math.sin(this.time * 20);
       g.fill({ color: j ? '#ff9a2e' : '#ff1e32', alpha: Math.max(0, Math.min(1, al)) }); g.stroke({ width: 2 * this.dpr, color: '#ffdcdc', alpha: j ? 0.45 : 0.8 });
     });
+    // 旋風要滑去的那條道：淡色道＋地面旋渦圈（滑到了就收掉）
+    for (let i = s.head; i < s.ents.length; i++) {
+      const e = s.ents[i]; if (e.k !== 'gale' || e.dead || Math.abs(e.x - e.tx) < 0.05) continue;
+      const x0 = e.tx - 1, pulse = 0.5 + 0.5 * Math.sin(this.time * 12);
+      if (this.quad(g, x0, x0 + 2, s.z - 1, e.z, 0.02)) g.fill({ color: this.xmas ? '#bfe2ff' : '#ff8a3a', alpha: 0.12 + 0.1 * pulse });
+      const id = this.xmas ? 'gmarkx' : 'gmark'; if (!this.tex[id]) this.tex[id] = Texture.from(galeMark(this.xmas));
+      const p = this.proj(e.tx, 0, e.z); if (!p) continue;
+      const tm = this.tex[id], mh = p[2] * 0.85;
+      this.sp(tm, p[0], p[1], mh * tm.width / tm.height, mh, 0.6 + 0.4 * pulse);
+    }
     if (this.strike) {
       for (const i of this.strike.lanes) lane(i);
       g.fill({ color: '#fff0c8', alpha: Math.max(0, Math.min(1, this.strike.life * 2.5)) });

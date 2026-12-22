@@ -120,6 +120,16 @@ export const NEWS = [
       ja: ['毎日の試練に六つ目のルール「結界の道」：道に人数結界が並び、条件は低めで大当たりはたいてい掛け算。足りないと弾かれます。', '六つのルールが一日ずつ交代します。', '雪夜の聖誕祭の期間中は、ボスを倒すと贈り物が降り注ぎます。メリークリスマス！'],
     },
   },
+  {
+    id: 13, date: '2026-12-22',
+    title: { 'zh-Hant': '首領新招：狐火旋風', 'zh-Hans': '首领新招：狐火旋风', en: 'New boss move: Foxfire Whirlwind', ja: 'ボスの新技：狐火の旋風' },
+    body: {
+      'zh-Hant': ['首領學會第四招「狐火旋風」：旋風從別條道捲過來，半路會橫移到你出招時站的那條道。地上的旋渦圈標出它要去哪裡，提早換道就能閃過。', '旋風射不破，只能躲。第 10 關起兩道旋風交叉換道，找第三條道站好。', '雪夜聖誕祭期間（到 12/26）變成紅緞帶風雪旋風。'],
+      'zh-Hans': ['首领学会第四招「狐火旋风」：旋风从别条道卷过来，半路会横移到你出招时站的那条道。地上的旋涡圈标出它要去哪里，提早换道就能闪过。', '旋风射不破，只能躲。第 10 关起两道旋风交叉换道，找第三条道站好。', '雪夜圣诞祭期间（到 12/26）变成红缎带风雪旋风。'],
+      en: ['Bosses learn a fourth move, Foxfire Whirlwind: it spins in from another lane, then swerves into the lane you were standing in when it was cast. A swirl on the ground marks where it is heading, so switch lanes early to dodge it.', 'Whirlwinds can\'t be shot down — only dodged. From stage 10, two whirlwinds cross lanes; stand in the third.', 'During the Yule Fest (until Dec 26) they become blizzard whirlwinds wrapped in red ribbon.'],
+      ja: ['ボスが四つ目の技「狐火の旋風」を覚えました。旋風は別のレーンから迫り、途中で技を出した時にあなたがいたレーンへ横すべりします。地面の渦が行き先の目印。早めにレーンを変えればかわせます。', '旋風は撃ち落とせず、よけるしかありません。ステージ 10 からは二つの旋風がレーンを入れ替えるので、三つ目のレーンへ。', '雪夜の聖誕祭の期間中（12/26 まで）は赤いリボンの吹雪の旋風になります。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

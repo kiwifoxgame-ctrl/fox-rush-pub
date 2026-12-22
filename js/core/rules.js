@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 6;
+export const SIM_VER = 7;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -32,8 +32,10 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2 };
 // orb 滾地妖珠＝沿著道滾過來（第 10 關起兩顆），射破給靈玉、撞上損失 loss。拖過 rage 秒後只剩全場攻擊。
 // call 喚妖群（第 11 輪）＝從首領身前喚出一排小妖（本場景的異獸），留一條空道，跟妖珠一樣朝隊伍走來；射倒算擊殺給靈玉，撞上照剩餘血量扣分身（每隻 callPow × 分身數）。
 // 第 10 關起後面再跟第二排（空道換一條）。
-export const BOSS_MOVES = ['sweep', 'orb', 'call'];
-export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbHp: 0.05, orbLoss: 0.18, rage: 24, callHp: 0.03, callPow: 0.08, callRow: 2.4 };
+// gale 狐火旋風（第 13 輪）＝從別條道捲過來、離隊伍 galeAt 時橫移（galeSlide 距離內滑完）到「出招當下玩家那條道」，射不破只能閃；
+// 第 10 關起兩道旋風交叉換道（一道從玩家那條滑出去），剩下第三條是安全道。撞上損失 galeLoss。
+export const BOSS_MOVES = ['orb', 'call', 'gale', 'sweep'];   // 照 (關卡−1)%4 取：4 連環雷、5 妖珠、6 喚妖群、7 旋風
+export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbHp: 0.05, orbLoss: 0.18, rage: 24, callHp: 0.03, callPow: 0.08, callRow: 2.4, galeAt: 7.5, galeSlide: 3, galeLoss: 0.16 };
 // 每日試煉（第 9 輪）的規則，只在 createRun(level, { trial }) 時生效，一般關卡完全不變：
 // horde 獸潮＝每群異獸後面再跟一群；swift 疾風＝跑得更快、靈玉更多；tide 泉湧＝每段都有靈泉但異獸更硬；lone 孤膽＝分身少、武器高級；vault 寶庫＝滿路寶甕靈玉、首領更硬；
 // ward 結界陣（第 12 輪）＝岩石／寶甕那段改成人數結界、武器段也一律是結界，大獎多半是乘法、門檻略低（need 倍率）
@@ -413,7 +415,13 @@ function stepBoss(s) {
   const B = s.boss;
   B.t += DT;
   B.x = 1.5 * Math.sin(B.t * 0.9);
-  for (const e of s.ents) if ((e.k === 'orb' || e.call) && !e.dead) e.z -= MOVE.orbSpd * DT;   // 妖珠與喚出的小妖同速，ents 才維持照 z 排序
+  for (const e of s.ents) {
+    if ((e.k === 'orb' || e.k === 'gale' || e.call) && !e.dead) e.z -= MOVE.orbSpd * DT;   // 妖珠、旋風與喚出的小妖同速，ents 才維持照 z 排序
+    if (e.k === 'gale' && !e.dead) {   // 旋風：離隊伍 galeAt 起，在 galeSlide 距離內從起點道滑到目標道
+      const f = Math.max(0, Math.min(1, (MOVE.galeAt - (e.z - s.z)) / MOVE.galeSlide));
+      e.x = e.x0 + (e.tx - e.x0) * (f * f * (3 - 2 * f));
+    }
+  }
   if (B.tele) {
     // parts：還沒落下的雷，照時間先後；普通落雷只有一段，連環雷三段
     for (const p of B.tele.parts) p.t -= DT;
@@ -442,6 +450,15 @@ function stepBoss(s) {
       if (s.level >= 10) ls.push((l0 + 1 + Math.floor(r * 2)) % 3);
       const hp = B.hpMax * MOVE.orbHp;
       for (const l of ls) s.ents.push({ k: 'orb', z: B.z - 1.2, x: laneX(l), hp, hpMax: hp, r: 0.7, v: 4 + Math.floor(s.level / 2), dead: false });
+      B.next = B.t + wait + 0.6;
+      s.events.push({ e: 'move', move, x: B.x, z: B.z });
+      return;
+    }
+    if (move === 'gale') {
+      const l0 = laneOf(s.x), a = (l0 + 1 + Math.floor(r * 2)) % 3;   // a：第一道旋風的起點道（不是玩家那條）
+      const pairs = [[a, l0]];
+      if (s.level >= 10) pairs.push([l0, a]);                         // 交叉換道，第三條是安全道
+      for (const [from, to] of pairs) s.ents.push({ k: 'gale', z: B.z - 1.2, x: laneX(from), x0: laneX(from), tx: laneX(to), r: 0.75, dead: false });
       B.next = B.t + wait + 0.6;
       s.events.push({ e: 'move', move, x: B.x, z: B.z });
       return;
@@ -516,6 +533,12 @@ export function step(s, targetX) {
         e.dead = true;
         lose(s, Math.max(2, s.count * MOVE.orbLoss) * s.guard, 'orb', e.x, e.z);
       }
+    } else if (e.k === 'gale') {
+      if (!e.dead && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R * 0.4) {
+        e.dead = true;
+        lose(s, Math.max(2, s.count * MOVE.galeLoss) * s.guard, 'gale', e.x, e.z);
+        s.events.push({ e: 'galehit', x: e.x, z: e.z });
+      }
     } else if (e.k === 'rock') {
       if (!e.hit && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R * 0.6) {
         e.hit = true;
@@ -568,10 +591,11 @@ export function botTarget(s) {
     }
     // 妖珠滾近了還沒射破就讓開
     // 喚出的小妖：快撞上還剩三成以上血也一樣讓開
-    const orbs = s.ents.filter(e => (e.k === 'orb' || (e.call && e.hp > e.hpMax * 0.3)) && !e.dead && e.z > s.z - 1 && e.z - s.z < 5);
+    // 旋風射不破：看得到要滑去哪條道（tx），起點道與目標道都避開
+    const orbs = s.ents.filter(e => (e.k === 'orb' || (e.call && e.hp > e.hpMax * 0.3) || e.k === 'gale') && !e.dead && e.z > s.z - 1 && e.z - s.z < (e.k === 'gale' ? 8 : 5));
     if (orbs.length) {
       const near = orbs.reduce((a, o) => Math.min(a, o.z), Infinity), front = orbs.filter(o => o.z < near + 1);   // 只躲最前面那一排
-      const free = [0, 1, 2].filter(i => front.every(o => laneOf(o.x) !== i));
+      const free = [0, 1, 2].filter(i => front.every(o => laneOf(o.x) !== i && (o.k !== 'gale' || laneOf(o.tx) !== i)));
       if (free.length) return laneX(free.reduce((a, b) => (Math.abs(laneX(b) - s.x) < Math.abs(laneX(a) - s.x) ? b : a)));
     }
     return B.x;
