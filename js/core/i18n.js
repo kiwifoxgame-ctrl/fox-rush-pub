@@ -243,6 +243,8 @@ export const DICT = {
   fd_orbs: ['擊碎 {n} 顆首領的妖珠', '击碎 {n} 颗首领的妖珠', 'Smash {n} boss orbs', 'ボスの妖珠を {n} 個砕く'],
   fn_gales: ['破風', '破风', 'Gale Dancer', '破風'],
   fd_gales: ['閃過 {n} 道首領的狐火旋風', '闪过 {n} 道首领的狐火旋风', 'Dodge {n} boss fox-fire gales', 'ボスの狐火旋風を {n} 回かわす'],
+  fn_flows: ['逐流', '逐流', 'Stream Chaser', '流れ追い'],
+  fd_flows: ['接住 {n} 汪流動的流泉', '接住 {n} 汪流动的流泉', 'Catch {n} drifting spirit springs', '流れる霊泉を {n} 回つかまえる'],
   fn_trials: ['日日精進', '日日精进', 'Daily Devotion', '日々精進'],
   fd_trials: ['通過 {n} 天的每日試煉', '通过 {n} 天的每日试炼', 'Clear daily trials: {n}', '毎日の試練を {n} 日クリア'],
   // 每日試煉

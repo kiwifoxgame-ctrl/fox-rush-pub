@@ -4,7 +4,7 @@
 import { ROAD, squadR, heroOf, isGoodOp, laneOf, flowX } from '../core/rules.js';
 import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
-import { lantern, tree, gift, hat, holly, hatPlace } from './xmas.js';
+import { lantern, tree, gift, hat, holly, snowman, hatPlace } from './xmas.js';
 import { springPool, springBeam, springWake } from './spring.js';
 import { demonOrb, snowOrb } from './orb.js';
 import { galeFrame, galeMark, GALE_FRAMES } from './gale.js';
@@ -104,7 +104,7 @@ export class View {
   /** 聖誕祭裝飾開關（main.js 依日期或 ?xmas= 設定）；素材第一次開時才畫成離屏圖 */
   setXmas(on) {
     this.xmas = !!on;
-    if (on && !this.xa) this.xa = { lan: lantern(), tree: tree(), gifts: [gift(0), gift(1), gift(2)], hat: hat(), holly: holly() };
+    if (on && !this.xa) this.xa = { lan: lantern(), tree: tree(), gifts: [gift(0), gift(1), gift(2)], hat: hat(), holly: holly(), sman: snowman(160) };
   }
   /** 聖誕素材放進動態圖集（同一張貼圖、可合批）；圖集清掉時會自動重畫 */
   xr(name, flip = 0) {
@@ -234,6 +234,7 @@ export class View {
         this.floats.push({ str: '−' + e.n, col: '#ff5466', x: s.x, y: 2.6, z: s.z, life: 0.9 });
         this.shake = Math.min(1, this.shake + 0.5); this.flash = 0.35;
         for (let i = 0; i < Math.min(10, e.n); i++) this.puff(s.x + (Math.random() - 0.5) * 2, 0.5, s.z + (Math.random() - 0.5), 'spark');
+        if (this.xmas && e.why === 'rock') for (let i = 0; i < 12; i++) this.puff(e.x + (Math.random() - 0.5) * 1.4, 0.4 + Math.random() * 1.8, e.z, 'fx_snow', 0.6);   // 撞上雪人：雪花炸開
         sfx(e.why === 'rock' ? 'sfx_hit' : 'sfx_leak');
       } else if (e.e === 'gate') {
         if (e.repel) { this.floats.push({ str: t('repel'), col: '#ffd24a', x: e.x, y: 3.4, z: e.z, life: 1.2, big: 1 }); sfx('sfx_error'); }
@@ -387,6 +388,7 @@ export class View {
       case 2: case 3: case 4: {
         const e = it.e, k = it.s;
         if (it.k === 4 && this.xmas) this.blit(this.dyn.c, this.xr('gift' + Math.floor(hash(e.z) * 3)), it.x, it.y, k * 1.25, 0, 0);   // 聖誕祭：寶甕換成禮物盒
+        else if (it.k === 3 && this.xmas) this.blit(this.dyn.c, this.xr('sman'), it.x, it.y, k * 1.9, 0, 0);   // 聖誕祭：岩石換成狐耳雪人（碰撞不變）
         else this.spr(it.k === 3 ? 'rock' : it.k === 4 ? 'urn' : e.sprite, it.x, it.y, k * it.a);
         if (it.k === 2 && this.xmas && k > 4) this.xhat(e.sprite, it.x, it.y, k * it.a);
         if (it.k === 3 || k < 6) break;

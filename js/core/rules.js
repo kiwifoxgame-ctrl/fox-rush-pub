@@ -557,7 +557,7 @@ export function step(s, targetX) {
       if (!e.dead && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R) { e.dead = true; s.events.push({ e: 'urnmiss', x: e.x, z: e.z }); }
     } else if (e.k === 'spring') {
       if (!e.got && Math.abs(e.z - s.z) < 0.9 && Math.abs(e.x - s.x) < 0.75 + R * 0.4) {
-        e.got = true; s.count += e.gift; s.springs = (s.springs || 0) + 1;
+        e.got = true; s.count += e.gift; s.springs = (s.springs || 0) + 1; if (e.flow) s.flowGot = (s.flowGot || 0) + 1;
         s.events.push({ e: 'spring', x: e.x, z: e.z, n: e.gift, flow: !!e.flow });
       }
     } else if (e.k === 'jade') {

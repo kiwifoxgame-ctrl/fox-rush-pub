@@ -2,7 +2,7 @@
 // 存檔欄位：stat = 累積數字、feats = 每項已領到第幾階。雲端合併兩者都取大，不會重領。
 import { MAX_WLV } from './rules.js';
 
-export const STATS = ['kills', 'bosses', 'peak', 'springs', 'orbs', 'urns', 'awaken', 'clean', 'lamps', 'snow', 'trials', 'gales'];
+export const STATS = ['kills', 'bosses', 'peak', 'springs', 'orbs', 'urns', 'awaken', 'clean', 'lamps', 'snow', 'trials', 'gales', 'flows'];
 export const FEAT_JADE = [40, 100, 200];
 const sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
 // seal：印章上的字（裝飾，各語言相同）；xmas：聖誕限定，活動期間才列出（活動後只留還沒領的）
@@ -18,6 +18,7 @@ export const FEATS = [
   { id: 'springs', seal: '泉', goals: [5, 30, 100] },
   { id: 'orbs',    seal: '珠', goals: [3, 20, 60] },
   { id: 'gales',   seal: '風', goals: [3, 15, 40] },   // 第 14 輪：閃過首領的狐火旋風
+  { id: 'flows',   seal: '流', goals: [2, 10, 30] },   // 第 15 輪：接到流動的流泉（第 8 關起）
   { id: 'trials',  seal: '試', goals: [1, 7, 30] },
   { id: 'heroes',  seal: '仙', goals: [2, 5, 8],        val: s => s.heroes.length },
   { id: 'lamps',   seal: '福', goals: [3, 12, 30], xmas: true },
@@ -43,7 +44,7 @@ export function mergeFeats(m, a, b) {
 export function recordRun(s, run, xmas = false) {
   const st = s.stat, win = run.phase === 'win';
   st.kills += run.kills; st.springs += run.springs || 0; st.urns += run.urns || 0; st.lamps += run.lamps || 0;
-  st.orbs += run.orbs || 0; st.gales += run.gales || 0;
+  st.orbs += run.orbs || 0; st.gales += run.gales || 0; st.flows += run.flowGot || 0;
   if (xmas) st.snow += run.orbs || 0;
   st.peak = Math.max(st.peak, run.peak);
   if (run.wlv >= MAX_WLV) st.awaken++;

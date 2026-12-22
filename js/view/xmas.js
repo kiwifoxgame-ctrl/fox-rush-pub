@@ -146,6 +146,55 @@ export function holly(S = 128) {
   });
 }
 
+/** 狐耳雪人（第 15 輪，聖誕祭期間取代路上的岩石；碰撞照舊）：兩團雪＋狐耳、朱紅圍巾金穗、金鈴釦，w:h = 1:1.3；底部中心是地面 */
+export function snowman(S = 128) {
+  return mk(S, Math.round(S * 1.3), (g, w, h) => {
+    const cx = w / 2;
+    const ball = (x, y, r) => {
+      const sg = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.05);
+      sg.addColorStop(0, '#ffffff'); sg.addColorStop(0.65, '#eaf2ff'); sg.addColorStop(1, '#a9bedc');
+      g.fillStyle = sg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    };
+    const by = h * 0.73, br = w * 0.36, hy = h * 0.4, hr = w * 0.25;
+    // 地面雪堆
+    g.fillStyle = '#dfe9f8'; g.beginPath(); g.ellipse(cx, h * 0.97, w * 0.46, h * 0.035, 0, 0, Math.PI * 2); g.fill();
+    // 枯枝手
+    g.strokeStyle = '#5a3418'; g.lineWidth = w * 0.03; g.lineCap = 'round';
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.moveTo(cx + s * br * 0.7, by - br * 0.45); g.lineTo(cx + s * w * 0.48, by - br * 0.95); g.stroke();
+      g.beginPath(); g.moveTo(cx + s * w * 0.42, by - br * 0.82); g.lineTo(cx + s * w * 0.46, by - br * 1.15); g.stroke();
+    }
+    ball(cx, by, br);
+    // 狐耳（頭後面先畫外耳，再畫粉色內耳）
+    for (const s of [-1, 1]) {
+      const ex = cx + s * hr * 0.62, ey = hy - hr * 0.55;
+      g.fillStyle = '#f4f8ff'; g.strokeStyle = '#b8c8e2'; g.lineWidth = w * 0.012;
+      g.beginPath(); g.moveTo(ex - hr * 0.42, ey + hr * 0.25); g.lineTo(ex + s * hr * 0.18, ey - hr * 0.78); g.lineTo(ex + hr * 0.42, ey + hr * 0.2); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#f5a3a8'; g.beginPath(); g.moveTo(ex - hr * 0.2, ey + hr * 0.12); g.lineTo(ex + s * hr * 0.12, ey - hr * 0.48); g.lineTo(ex + hr * 0.2, ey + hr * 0.1); g.closePath(); g.fill();
+    }
+    ball(cx, hy, hr);
+    // 眼（狐眼上挑）＋鼻＋腮紅
+    g.strokeStyle = '#2a1a14'; g.lineWidth = w * 0.028;
+    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(cx + s * hr * 0.18, hy - hr * 0.02); g.quadraticCurveTo(cx + s * hr * 0.36, hy - hr * 0.22, cx + s * hr * 0.55, hy - hr * 0.16); g.stroke(); }
+    g.fillStyle = 'rgba(255,120,130,.45)'; for (const s of [-1, 1]) { g.beginPath(); g.ellipse(cx + s * hr * 0.5, hy + hr * 0.2, hr * 0.15, hr * 0.09, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#2a1a14'; g.beginPath(); g.ellipse(cx, hy + hr * 0.18, hr * 0.1, hr * 0.075, 0, 0, Math.PI * 2); g.fill();
+    // 朱紅圍巾（環＋垂下的一端，金色穗）
+    const sy = hy + hr * 0.85;
+    const rg = g.createLinearGradient(0, sy - h * 0.04, 0, sy + h * 0.05); rg.addColorStop(0, '#ff4a3a'); rg.addColorStop(1, '#a50f1c');
+    g.fillStyle = rg; g.beginPath(); g.ellipse(cx, sy, hr * 1.02, h * 0.045, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.moveTo(cx + hr * 0.25, sy); g.lineTo(cx + hr * 0.62, sy); g.lineTo(cx + hr * 0.78, sy + h * 0.2); g.lineTo(cx + hr * 0.4, sy + h * 0.21); g.closePath(); g.fill();
+    g.strokeStyle = '#ffd23f'; g.lineWidth = w * 0.016;
+    g.beginPath(); g.moveTo(cx - hr * 0.95, sy); g.quadraticCurveTo(cx, sy + h * 0.05, cx + hr * 0.95, sy); g.stroke();
+    for (let i = 0; i < 4; i++) { const t = i / 3, x = cx + hr * (0.42 + 0.34 * t), y = sy + h * (0.21 - 0.01 * t); g.beginPath(); g.moveTo(x, y); g.lineTo(x + w * 0.004, y + h * 0.035); g.stroke(); }
+    // 金鈴釦
+    for (const k of [0.42, 0.75]) {
+      const x = cx, y = by - br + br * 2 * k * 0.72 + br * 0.15, r = w * 0.042;
+      const bg = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r); bg.addColorStop(0, '#fff2b0'); bg.addColorStop(0.55, '#f2b52a'); bg.addColorStop(1, '#9a5f08');
+      g.fillStyle = bg; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
+
 /** 鳥居頂積雪（橫條＋四團雪丘，下緣淡藍陰影），w:h = 4:1；GL 版拉伸貼在門頂 */
 export function snowcap(W = 256) {
   return mk(W, W / 4, (g, w, h) => {

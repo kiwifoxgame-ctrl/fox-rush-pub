@@ -140,6 +140,16 @@ export const NEWS = [
       ja: ['ステージ 8 から、各ステージ二つ目の霊泉が「流泉」に。三つのレーンを行き来し、金色の光の柱と水の跡が目印です。行き先を読んで入れば、普通の霊泉より多く分身が増えます。', '疾行録に「破風」を追加：ボスの狐火旋風をかわすたびに記録され、三段階すべてで霊玉がもらえます。', '修正：PC で矢印キーを押したまま別のウィンドウに切り替えても、戻った後に隊列が横へ滑り続けなくなりました。', '雪夜の聖誕祭は 12/26 まで。毎日のクリスマスプレゼントをお忘れなく！'],
     },
   },
+  {
+    id: 15, date: '2026-12-23',
+    title: { 'zh-Hant': '狐耳雪人與疾行錄「逐流」', 'zh-Hans': '狐耳雪人与疾行录「逐流」', en: 'Fox-eared snowmen & a new feat', ja: '狐耳の雪だるまと疾行録「流れ追い」' },
+    body: {
+      'zh-Hant': ['雪夜聖誕祭期間，路上的岩石變成圍著朱紅圍巾、戴金鈴的狐耳雪人！擋路的方式和岩石一樣，撞上去會炸成一片雪花，還是要繞開喔。', '疾行錄新增「逐流」：第 8 關起接住流動的流泉就記一次，三階都有靈玉可領。', '平安夜快到了！聖誕祭到 12/26，記得每天領紅包。'],
+      'zh-Hans': ['雪夜圣诞祭期间，路上的岩石变成围着朱红围巾、戴金铃的狐耳雪人！挡路的方式和岩石一样，撞上去会炸成一片雪花，还是要绕开哦。', '疾行录新增「逐流」：第 8 关起接住流动的流泉就记一次，三阶都有灵玉可领。', '平安夜快到了！圣诞祭到 12/26，记得每天领红包。'],
+      en: ['During the Yule Fest, the rocks on the road turn into fox-eared snowmen with red scarves and golden bells! They block the way just like rocks and burst into snow if you run into one, so steer around them.', 'New feat, Stream Chaser: every Drifting Spring you catch (stage 8 and up) counts, with jade at all three tiers.', 'Christmas Eve is almost here! The Yule Fest runs until Dec 26 — grab your daily holiday gift.'],
+      ja: ['雪夜の聖誕祭の間、道の岩が朱色のマフラーと金の鈴をつけた狐耳の雪だるまに！岩と同じく道をふさぎ、ぶつかると雪が舞い散ります。うまくよけましょう。', '疾行録に「流れ追い」を追加：ステージ 8 からの流れる流泉をつかまえるたびに記録され、三段階すべてで霊玉がもらえます。', 'もうすぐクリスマスイブ！聖誕祭は 12/26 まで。毎日のクリスマスプレゼントをお忘れなく。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);
