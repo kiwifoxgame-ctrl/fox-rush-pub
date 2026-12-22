@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 7;
+export const SIM_VER = 8;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -27,7 +27,9 @@ export const AWAKEN = { dmg: 1.15, pierce: 1 };
 // 聖誕祭福燈：活動期間每關三盞浮在路上，射破掉靈玉（不擋路、不扣分身；只給靈玉，不影響輸贏）
 export const LAMP = { segs: [1, 4, 7], hp: 0.35 };
 // 靈泉（第 6 輪）：第 3 關起，第 3、5、9 段中間（和福燈的 1、4、7 段錯開）某一條道上有一汪靈泉，走進去分身 +gift（gift ≈ 預期分身 × k）
-export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2 };
+export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flowK: 1.6, flowW: 0.3 };
+// 流泉（第 14 輪）：第 flow 關起，第二汪（第 5 段）在三條道間左右流動，分身多 flowK 倍；x 只看和隊伍的距離 d（規則、機器人、畫面共用）
+export const flowX = (e, d) => 2 * Math.sin(e.ph + d * SPRING.flowW);
 // 首領招式（第 7 輪）：第 4 關起，首領出手時招式和普通落雷交替，一開場（first 秒）就先出招。sweep 連環雷＝三條道照順序落雷（gap 秒一道）；
 // orb 滾地妖珠＝沿著道滾過來（第 10 關起兩顆），射破給靈玉、撞上損失 loss。拖過 rage 秒後只剩全場攻擊。
 // call 喚妖群（第 11 輪）＝從首領身前喚出一排小妖（本場景的異獸），留一條空道，跟妖珠一樣朝隊伍走來；射倒算擊殺給靈玉，撞上照剩餘血量扣分身（每隻 callPow × 分身數）。
@@ -241,7 +243,12 @@ export function genLevel(level, opt = {}) {
   }
   // 靈泉也用另一條亂數（原本關卡排法不變）
   const rs = rng32(level * 15485863 + 29);
-  for (const W of springs) ents.push({ k: 'spring', z: W.z, x: -2 + Math.floor(rs() * 3) * 2, gift: Math.max(SPRING.min, Math.round(W.est * SPRING.k)), got: false });
+  springs.forEach((W, j) => {
+    const x = -2 + Math.floor(rs() * 3) * 2, flow = level >= SPRING.flow && j === 1;   // 流泉不多抽亂數，其他靈泉位置不變
+    const e = { k: 'spring', z: W.z, x, gift: Math.max(SPRING.min, Math.round(W.est * SPRING.k * (flow ? SPRING.flowK : 1))), got: false };
+    if (flow) { e.flow = true; e.ph = (level * 1.7 + 0.6) % (Math.PI * 2); e.x = flowX(e, e.z); }
+    ents.push(e);
+  });
   // 聖誕禮盒：再一條亂數
   const rb = rng32((opt.seed || 0) + 7331);
   for (const B of boxes) {
@@ -273,7 +280,7 @@ export function createRun(level, opt = {}) {
     bump: hero.id === 'xuanyue' ? 0.7 : 1,             // 撞上異獸、岩石的損失
     magnet: hero.id === 'zhuling' ? 3 : 0,             // 靈玉拾取範圍
     shield: hero.id === 'feiying' ? 1 : 0, volley: 0,  // 護盾：擋掉下一次損失（門的減除不算）
-    ents: lv.ents, head: 0, shots: [], jade: 0, kills: 0,
+    ents: lv.ents, flows: lv.ents.filter(e => e.flow), head: 0, shots: [], jade: 0, kills: 0,
     phase: 'run', boss: { ...lv.boss, hpMax: lv.boss.hp, x: 0, z: lv.length, r: 1.5, t: 0, next: level >= MOVE.from ? MOVE.first : 2.2, tele: null, n: 0 },
     events: [],
   };
@@ -420,6 +427,7 @@ function stepBoss(s) {
     if (e.k === 'gale' && !e.dead) {   // 旋風：離隊伍 galeAt 起，在 galeSlide 距離內從起點道滑到目標道
       const f = Math.max(0, Math.min(1, (MOVE.galeAt - (e.z - s.z)) / MOVE.galeSlide));
       e.x = e.x0 + (e.tx - e.x0) * (f * f * (3 - 2 * f));
+      if (!e.passed && e.z < s.z - 0.8) { e.passed = true; s.gales = (s.gales || 0) + 1; }   // 閃過一道旋風（疾行錄「破風」）
     }
   }
   if (B.tele) {
@@ -503,6 +511,7 @@ export function step(s, targetX) {
     s.z += s.spd * DT;
     if (s.z >= s.length - BOSS_DIST) { s.z = s.length - BOSS_DIST; s.phase = 'boss'; s.events.push({ e: 'boss' }); }
   }
+  for (const e of s.flows || []) if (!e.got) e.x = flowX(e, e.z - s.z);
   const R = squadR(s.count);
   for (let i = s.head; i < s.ents.length; i++) {
     const e = s.ents[i];
@@ -549,7 +558,7 @@ export function step(s, targetX) {
     } else if (e.k === 'spring') {
       if (!e.got && Math.abs(e.z - s.z) < 0.9 && Math.abs(e.x - s.x) < 0.75 + R * 0.4) {
         e.got = true; s.count += e.gift; s.springs = (s.springs || 0) + 1;
-        s.events.push({ e: 'spring', x: e.x, z: e.z, n: e.gift });
+        s.events.push({ e: 'spring', x: e.x, z: e.z, n: e.gift, flow: !!e.flow });
       }
     } else if (e.k === 'jade') {
       if (!e.got && Math.abs(e.z - s.z) < 0.8 && Math.abs(e.x - s.x) < R + 0.6 + s.magnet) {
@@ -637,6 +646,7 @@ export function botTarget(s) {
     }
     return foe.x;
   }
+  if (first && first.flow) return flowX(first, 0);   // 流泉：走到泉上那一刻它會在哪
   if (first) return first.x;
   return s.x;
 }

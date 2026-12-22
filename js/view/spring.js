@@ -37,10 +37,24 @@ export function springPool(W = 300) {
 }
 
 /** 泉上冒的一道光柱（直式漸層，add 疊加），w:h = 1:4 */
-export function springBeam(W = 32) {
+export function springBeam(W = 32, gold = false) {
+  const c = gold ? ['255,214,110', '255,240,190'] : ['120,255,220', '200,255,240'];   // 流泉（第 14 輪）是金色光柱
   return mk(W, W * 4, (g, w, h) => {
-    const lg = g.createLinearGradient(0, 0, 0, h); lg.addColorStop(0, 'rgba(120,255,220,0)'); lg.addColorStop(0.7, 'rgba(120,255,220,.45)'); lg.addColorStop(1, 'rgba(200,255,240,.8)');
+    const lg = g.createLinearGradient(0, 0, 0, h); lg.addColorStop(0, `rgba(${c[0]},0)`); lg.addColorStop(0.7, `rgba(${c[0]},.45)`); lg.addColorStop(1, `rgba(${c[1]},.8)`);
     const hg = g.createLinearGradient(0, 0, w, 0); hg.addColorStop(0, 'rgba(0,0,0,0)'); hg.addColorStop(0.5, 'rgba(0,0,0,1)'); hg.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = lg; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in'; g.fillStyle = hg; g.fillRect(0, 0, w, h);
+  });
+}
+
+/** 流泉（第 14 輪）劃過路面留下的水痕：壓扁的青白色漣漪環（add 疊加），w:h = 3:1 */
+export function springWake(W = 192) {
+  return mk(W, W / 3, (g, w, h) => {
+    const cx = w / 2, cy = h / 2;
+    for (const [k, a] of [[0.92, 0.5], [0.66, 0.35], [0.4, 0.22]]) {
+      g.strokeStyle = `rgba(170,255,235,${a})`; g.lineWidth = h * 0.07;
+      g.beginPath(); g.ellipse(cx, cy, w * 0.46 * k, h * 0.4 * k, 0, 0, Math.PI * 2); g.stroke();
+    }
+    const rg = g.createRadialGradient(cx, cy, 0, cx, cy, w * 0.45); rg.addColorStop(0, 'rgba(120,240,210,.35)'); rg.addColorStop(1, 'rgba(120,240,210,0)');
+    g.setTransform(1, 0, 0, 1 / 3, 0, cy * 2 / 3); g.fillStyle = rg; g.beginPath(); g.arc(cx, cy, w * 0.45, 0, Math.PI * 2); g.fill();
   });
 }

@@ -2,11 +2,11 @@
 // 做法：全部用物件池裡的 Sprite（同一張貼圖會自動合批）、依深度設 zIndex；地面是一個網格（頂點固定、每格只改 UV）；
 // 文字用 BitmapText（字形進字型圖集，數字改變不必重畫）；矩形用白色 Sprite 染色；分身翻轉用負縮放。
 // 只讀 state，不改規則。量測：node tools/perf_ab.mjs
-import { ROAD, heroOf, isGoodOp, laneOf } from '../core/rules.js';
+import { ROAD, heroOf, isGoodOp, laneOf, flowX } from '../core/rules.js';
 import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
 import { lantern, tree, gift, hat, holly, snowcap, hatPlace } from './xmas.js';
-import { springPool, springBeam } from './spring.js';
+import { springPool, springBeam, springWake } from './spring.js';
 import { demonOrb, snowOrb } from './orb.js';
 import { galeFrame, galeMark, GALE_FRAMES } from './gale.js';
 import { PAL, AMB, XSNOW, GATE_COL, SHOT_SPR, SHOT_ROT, SHOT_SFX, FONT, MAX_SHOWN, CAM_H, D0, FAR, loadImage, hash, gateLabel } from './render.js';
@@ -253,7 +253,7 @@ export class View {
         this.fx.push({ k: 'ring', x: s.x, y: 0.9, z: s.z, life: 0.45, t0: 0.45, size: 5 }); sfx('sfx_freeze');
       } else if (e.e === 'chain') this.fx.push({ k: 'chain', x: e.x, y: 0.8, z: e.z, x2: e.x2, z2: e.z2, life: 0.16, t0: 0.16 });
       else if (e.e === 'spring') {   // 靈泉：分身 +N
-        this.floats.push({ str: t('springGet', { n: e.n }), col: '#7dffd0', x: e.x, y: 2.4, z: e.z + 6, life: 1.1, big: 1 });
+        this.floats.push({ str: t(e.flow ? 'flowGet' : 'springGet', { n: e.n }), col: e.flow ? '#ffe08a' : '#7dffd0', x: e.x, y: 2.4, z: e.z + 6, life: 1.1, big: 1 });
         for (let i = 0; i < 6; i++) this.puff(e.x + (Math.random() - 0.5) * 1.4, 1 + Math.random(), e.z + 3, i % 2 ? 'jade' : 'spark', 0.6);   // 在隊伍前方一點，不要貼著鏡頭
         sfx('sfx_bloom');
       }
@@ -383,10 +383,15 @@ export class View {
       case 12: {   // 靈泉：路面上一汪青玉泉＋光柱＋「+N」
         const e = it.e, p = this.proj(e.x, 0, e.z); if (!p) break;
         const k = p[2], fade = Math.min(1, (s.z + FAR - e.z) / 15); if (k < 1.2 || fade <= 0) break;
-        if (!this.tex.spring) { this.tex.spring = Texture.from(springPool()); this.tex.sbeam = Texture.from(springBeam()); }
+        if (!this.tex.spring) { this.tex.spring = Texture.from(springPool()); this.tex.sbeam = Texture.from(springBeam()); this.tex.sbeamg = Texture.from(springBeam(32, true)); this.tex.swake = Texture.from(springWake()); }
+        if (e.flow) {   // 流泉：身後三道水痕（剛剛流過的位置）
+          const d = e.z - s.z;
+          for (let i = 3; i >= 1; i--) { const q = this.proj(flowX(e, d + i * 0.9), 0, e.z); if (q) { const kk = q[2] * (0.8 - i * 0.1); this.sp(this.tex.swake, q[0], q[1], kk * 3, kk, fade * (0.55 - i * 0.13), 0, 'add'); } }
+        }
         this.sp(this.tex.spring, p[0], p[1], k * 2.5, k * 0.83, fade);
-        this.sp(this.tex.sbeam, p[0], p[1] - k * 0.9, k * 1.1, k * 1.8, fade * (0.5 + 0.25 * Math.sin(this.time * 3 + e.z)), 0, 'add');
-        if (k > 6) this.text('+' + e.gift, p[0], p[1] - k * 1.05, k * 0.5, '#e9fff6', 'rgba(10,90,80,.9)', fade);
+        const bh = e.flow ? 2.2 : 1.8;
+        this.sp(e.flow ? this.tex.sbeamg : this.tex.sbeam, p[0], p[1] - k * bh / 2, k * 1.1, k * bh, fade * (0.5 + 0.25 * Math.sin(this.time * 3 + e.z)), 0, 'add');
+        if (k > 6) this.text('+' + e.gift, p[0], p[1] - k * 1.05, k * 0.5, e.flow ? '#fff4cf' : '#e9fff6', e.flow ? 'rgba(120,70,10,.9)' : 'rgba(10,90,80,.9)', fade);
         break;
       }
       case 7: {

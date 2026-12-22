@@ -107,6 +107,7 @@ export const DICT = {
   retry: ['再試一次', '再试一次', 'Retry', 'リトライ'],
   home: ['回主畫面', '回主画面', 'Home', 'ホームへ'],
   springGet: ['靈泉 分身 +{n}', '灵泉 分身 +{n}', 'Spirit Spring +{n}', '霊泉 分身 +{n}'],
+  flowGet: ['流泉 分身 +{n}', '流泉 分身 +{n}', 'Drifting Spring +{n}', '流泉 分身 +{n}'],
   r_assisted: ['自動遊玩／快轉的局不給靈玉、不推進關卡', '自动游玩／快转的局不给灵玉、不推进关卡', 'Auto-play / fast-forward runs give no jade or progress', '自動プレイ／早送りでは霊玉も進行も得られません'],
   r_jadeHalf: ['這局撿到 {n}，失敗只能帶回一半', '这局捡到 {n}，失败只能带回一半', 'Picked up {n} — defeat keeps only half', '拾った霊玉 {n}：失敗時は半分だけ獲得'],
   loseTip: ['回主畫面強化一下再來', '回主画面强化一下再来', 'Try some upgrades first', '強化してから再挑戦しよう'],
@@ -240,6 +241,8 @@ export const DICT = {
   fd_springs: ['走進 {n} 汪靈泉', '走进 {n} 汪灵泉', 'Step into {n} spirit springs', '霊泉に {n} 回入る'],
   fn_orbs: ['碎珠', '碎珠', 'Orb Smasher', '妖珠砕き'],
   fd_orbs: ['擊碎 {n} 顆首領的妖珠', '击碎 {n} 颗首领的妖珠', 'Smash {n} boss orbs', 'ボスの妖珠を {n} 個砕く'],
+  fn_gales: ['破風', '破风', 'Gale Dancer', '破風'],
+  fd_gales: ['閃過 {n} 道首領的狐火旋風', '闪过 {n} 道首领的狐火旋风', 'Dodge {n} boss fox-fire gales', 'ボスの狐火旋風を {n} 回かわす'],
   fn_trials: ['日日精進', '日日精进', 'Daily Devotion', '日々精進'],
   fd_trials: ['通過 {n} 天的每日試煉', '通过 {n} 天的每日试炼', 'Clear daily trials: {n}', '毎日の試練を {n} 日クリア'],
   // 每日試煉

@@ -525,7 +525,8 @@ function perf(dt) {
   if (slowT > 2) { slowT = 0; view.degrade(); }
 }
 // 實機測試用的 FPS 顯示：網址加 ?fps，或 APP 用 build-app.ps1 -Fps 打包（config.js 的 FR_FPS）
-const fpsEl = (window.FR_FPS || /[?&]fps\b/.test(location.search)) ? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'fps' }) : null;
+const fpsEl = (window.FR_FPS || (DEV && /[?&]fps\b/.test(location.search)))   // 反饋 #50：公開網頁版不開診斷面板
+ ? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'fps' }) : null;
 let fpsN = 0, fpsT = 0, fpsWorst = 0;
 function fpsTick(dt) {
   fpsN++; fpsT += dt; fpsWorst = Math.max(fpsWorst, dt);
@@ -533,7 +534,8 @@ function fpsTick(dt) {
 }
 // 診斷模式：點 FPS 字樣切換渲染器，實機比較（舊版 render_legacy.js 只有 build-app.ps1 -Fps 的 APP 會帶）。
 // WebGL 已經佔用 #cv，Canvas 2D 版改畫在疊上去的 #cv2（不吃觸控，滑動照樣由 #cv 收）
-const FPS_MODES = USE_GL ? ['WebGL', 'WebGL 低解析度', 'Canvas 2D', '舊版 2D'] : ['Canvas 2D', 'Canvas 2D 低解析度', '舊版 2D'];
+const FPS_MODES = USE_GL ? ['WebGL', 'WebGL 低解析度', 'Canvas 2D'] : ['Canvas 2D', 'Canvas 2D 低解析度'];
+if (window.FR_FPS) FPS_MODES.push('舊版 2D');   // 舊版渲染器只有 build-app.ps1 -Fps 打包的 APP 會帶
 const mainView = view, mainBudget = view.budget;
 let fpsMode = 0, alt = {}, cv2 = null;
 async function altView(kind) {
@@ -614,7 +616,8 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
 addEventListener('resize', () => { view.resize(); placeHat(); });
-addEventListener('blur', () => { if (mode === 'run' && !paused && !TEST && run && (run.phase === 'run' || run.phase === 'boss')) showPause(); });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false;   // 反饋 #49：切走視窗收不到 keyup，按鍵狀態清掉
+  if (mode === 'run' && !paused && !TEST && run && (run.phase === 'run' || run.phase === 'boss')) showPause(); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- 測試接口（只在本機開發；公開網頁版只留線上檢查要用的唯讀狀態與機器人快轉，不碰存檔、商店、雲端） ----------

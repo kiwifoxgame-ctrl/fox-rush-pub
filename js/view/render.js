@@ -1,11 +1,11 @@
 // 局內畫面：偽 3D 跑道（地板逐列貼圖）、門、敵人、分身隊伍、彈幕與特效。只讀 state，不改規則。
 // 效能（手機 60fps）：地面畫在低解析度緩衝、文字／分身變體／雲／門板進動態圖集、同色路面合併成一次 fill、
 // 影子與疊加發光各自集中一趟、狀態只在改變時才送、每格不配置閉包（物件池）。量測：node tools/perf.mjs
-import { ROAD, squadR, heroOf, isGoodOp, laneOf } from '../core/rules.js';
+import { ROAD, squadR, heroOf, isGoodOp, laneOf, flowX } from '../core/rules.js';
 import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
 import { lantern, tree, gift, hat, holly, hatPlace } from './xmas.js';
-import { springPool, springBeam } from './spring.js';
+import { springPool, springBeam, springWake } from './spring.js';
 import { demonOrb, snowOrb } from './orb.js';
 import { galeFrame, galeMark, GALE_FRAMES } from './gale.js';
 
@@ -264,7 +264,7 @@ export class View {
         this.fx.push({ k: 'ring', x: s.x, y: 0.9, z: s.z, life: 0.45, t0: 0.45, size: 5 }); sfx('sfx_freeze');
       } else if (e.e === 'chain') this.fx.push({ k: 'chain', x: e.x, y: 0.8, z: e.z, x2: e.x2, z2: e.z2, life: 0.16, t0: 0.16 });
       else if (e.e === 'spring') {   // 靈泉：分身 +N
-        this.floats.push({ str: t('springGet', { n: e.n }), col: '#7dffd0', x: e.x, y: 2.4, z: e.z + 6, life: 1.1, big: 1 });
+        this.floats.push({ str: t(e.flow ? 'flowGet' : 'springGet', { n: e.n }), col: e.flow ? '#ffe08a' : '#7dffd0', x: e.x, y: 2.4, z: e.z + 6, life: 1.1, big: 1 });
         for (let i = 0; i < 6; i++) this.puff(e.x + (Math.random() - 0.5) * 1.4, 1 + Math.random(), e.z + 3, i % 2 ? 'jade' : 'spark', 0.6);   // 在隊伍前方一點，不要貼著鏡頭
         sfx('sfx_bloom');
       }
@@ -414,12 +414,18 @@ export class View {
       case 12: {   // 靈泉（同 GL 版）
         const e = it.e, p = this.proj(e.x, 0, e.z); if (!p) break;
         const k = p[2], fade = Math.min(1, (s.z + FAR - e.z) / 15); if (k < 1.2 || fade <= 0) break;
-        if (!this.springC) this.springC = [springPool(), springBeam()];
+        if (!this.springC) this.springC = [springPool(), springBeam(), springBeam(32, true), springWake()];
         const fp = this.dyn.get('spring', this.springC[0].width, this.springC[0].height, g => g.drawImage(this.springC[0], 0, 0));
-        const fb = this.dyn.get('sbeam', this.springC[1].width, this.springC[1].height, g => g.drawImage(this.springC[1], 0, 0));
+        const bi = e.flow ? 2 : 1, fb = this.dyn.get(e.flow ? 'sbeamg' : 'sbeam', this.springC[bi].width, this.springC[bi].height, g => g.drawImage(this.springC[bi], 0, 0));
+        if (e.flow) {   // 流泉：身後三道水痕（剛剛流過的位置）
+          const fw = this.dyn.get('swake', this.springC[3].width, this.springC[3].height, g => g.drawImage(this.springC[3], 0, 0)), d = e.z - s.z;
+          this.C('lighter');
+          for (let i = 3; i >= 1; i--) { const q = this.proj(flowX(e, d + i * 0.9), 0, e.z); if (q) { this.A(fade * (0.55 - i * 0.13)); this.blit(this.dyn.c, fw, q[0], q[1], q[2] * (0.8 - i * 0.1), 1, 0); } }
+          this.C('source-over');
+        }
         this.A(fade); this.blit(this.dyn.c, fp, p[0], p[1], k * 0.83, 1, 0);
-        this.A(fade * (0.5 + 0.25 * Math.sin(this.time * 3 + e.z))); this.C('lighter'); this.blit(this.dyn.c, fb, p[0], p[1], k * 1.8, 0, 0); this.C('source-over');
-        this.A(fade); if (k > 6) this.text('+' + e.gift, p[0], p[1] - k * 1.05, k * 0.5, '#e9fff6', 'rgba(10,90,80,.9)');
+        this.A(fade * (0.5 + 0.25 * Math.sin(this.time * 3 + e.z))); this.C('lighter'); this.blit(this.dyn.c, fb, p[0], p[1], k * (e.flow ? 2.2 : 1.8), 0, 0); this.C('source-over');
+        this.A(fade); if (k > 6) this.text('+' + e.gift, p[0], p[1] - k * 1.05, k * 0.5, e.flow ? '#fff4cf' : '#e9fff6', e.flow ? 'rgba(120,70,10,.9)' : 'rgba(10,90,80,.9)');
         this.A(1);
         break;
       }

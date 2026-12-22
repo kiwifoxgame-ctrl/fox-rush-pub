@@ -130,6 +130,16 @@ export const NEWS = [
       ja: ['ボスが四つ目の技「狐火の旋風」を覚えました。旋風は別のレーンから迫り、途中で技を出した時にあなたがいたレーンへ横すべりします。地面の渦が行き先の目印。早めにレーンを変えればかわせます。', '旋風は撃ち落とせず、よけるしかありません。ステージ 10 からは二つの旋風がレーンを入れ替えるので、三つ目のレーンへ。', '雪夜の聖誕祭の期間中（12/26 まで）は赤いリボンの吹雪の旋風になります。'],
     },
   },
+  {
+    id: 14, date: '2026-12-23',
+    title: { 'zh-Hant': '流泉與疾行錄「破風」', 'zh-Hans': '流泉与疾行录「破风」', en: 'Drifting Springs & a new feat', ja: '流泉と疾行録「破風」' },
+    body: {
+      'zh-Hant': ['第 8 關起，每關第二汪靈泉變成「流泉」：它會在三條道之間來回流動，頂上是金色光柱，身後留下水痕。看準它流到哪裡再走進去，分身比一般靈泉多。', '疾行錄新增「破風」：閃過首領的狐火旋風就記一次，三階都有靈玉可領。', '修正：電腦版按住方向鍵時切到別的視窗，回來後隊伍不會再自己一直往旁邊滑。', '雪夜聖誕祭到 12/26，記得每天領紅包！'],
+      'zh-Hans': ['第 8 关起，每关第二汪灵泉变成「流泉」：它会在三条道之间来回流动，顶上是金色光柱，身后留下水痕。看准它流到哪里再走进去，分身比一般灵泉多。', '疾行录新增「破风」：闪过首领的狐火旋风就记一次，三阶都有灵玉可领。', '修正：电脑版按住方向键时切到别的窗口，回来后队伍不会再自己一直往旁边滑。', '雪夜圣诞祭到 12/26，记得每天领红包！'],
+      en: ['From stage 8, the second spirit spring in each stage becomes a Drifting Spring: it glides back and forth across the three lanes under a golden beam, leaving ripples behind. Read where it is heading and step in — it gives more clones than a normal spring.', 'New feat, Gale Dancer: every boss whirlwind you dodge counts, with jade at all three tiers.', 'Fix: on PC, switching windows while holding an arrow key no longer leaves your squad sliding sideways when you come back.', 'The Yule Fest runs until Dec 26 — grab your daily holiday gift!'],
+      ja: ['ステージ 8 から、各ステージ二つ目の霊泉が「流泉」に。三つのレーンを行き来し、金色の光の柱と水の跡が目印です。行き先を読んで入れば、普通の霊泉より多く分身が増えます。', '疾行録に「破風」を追加：ボスの狐火旋風をかわすたびに記録され、三段階すべてで霊玉がもらえます。', '修正：PC で矢印キーを押したまま別のウィンドウに切り替えても、戻った後に隊列が横へ滑り続けなくなりました。', '雪夜の聖誕祭は 12/26 まで。毎日のクリスマスプレゼントをお忘れなく！'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);
