@@ -150,6 +150,16 @@ export const NEWS = [
       ja: ['雪夜の聖誕祭の間、道の岩が朱色のマフラーと金の鈴をつけた狐耳の雪だるまに！岩と同じく道をふさぎ、ぶつかると雪が舞い散ります。うまくよけましょう。', '疾行録に「流れ追い」を追加：ステージ 8 からの流れる流泉をつかまえるたびに記録され、三段階すべてで霊玉がもらえます。', 'もうすぐクリスマスイブ！聖誕祭は 12/26 まで。毎日のクリスマスプレゼントをお忘れなく。'],
     },
   },
+  {
+    id: 16, date: '2026-12-23',
+    title: { 'zh-Hant': '機緣門與疾行錄「機緣」', 'zh-Hans': '机缘门与疾行录「机缘」', en: 'Fortune Gates & a new feat', ja: '機縁の門と疾行録「機縁」' },
+    body: {
+      'zh-Hant': ['第 6 關起，每關會有一道門藏起數字、只寫著「？」——這是機緣門（第 12 關起兩道）。走進去才揭曉：好的機緣比一般門更大（加法多六成、×2 變 ×3），壞的就和一般門一樣。旁邊一定有看得見的好門，想穩就走那邊。', '疾行錄新增「機緣」：在機緣門拿到好結果就記一次，三階都有靈玉可領。', '雪夜聖誕祭期間，機緣門包成綠色包裝紙、繫上紅金緞帶的禮物門。聖誕祭到 12/26，平安夜快樂！'],
+      'zh-Hans': ['第 6 关起，每关会有一道门藏起数字、只写着「？」——这是机缘门（第 12 关起两道）。走进去才揭晓：好的机缘比一般门更大（加法多六成、×2 变 ×3），坏的就和一般门一样。旁边一定有看得见的好门，想稳就走那边。', '疾行录新增「机缘」：在机缘门拿到好结果就记一次，三阶都有灵玉可领。', '雪夜圣诞祭期间，机缘门包成绿色包装纸、系上红金缎带的礼物门。圣诞祭到 12/26，平安夜快乐！'],
+      en: ['From stage 6, one gate per stage hides its number and only shows "?" — a Fortune Gate (two from stage 12). You find out when you walk through: good fortune beats a normal gate (+60% on add, ×2 becomes ×3), bad luck is the same as a normal gate. There is always a visible good gate beside it if you want to play safe.', 'New feat, Fortune Seeker: every good result from a Fortune Gate counts, with jade at all three tiers.', 'During the Yule Fest, Fortune Gates are wrapped in green paper with red-and-gold ribbons. The fest runs until Dec 26 — happy Christmas Eve!'],
+      ja: ['ステージ 6 から、各ステージに数字を隠して「？」だけを掲げた門が一つ現れます——機縁の門です（ステージ 12 からは二つ）。くぐってみるまで分かりません：当たりは普通の門より大きく（足し算は 6 割増し、×2 は ×3 に）、はずれは普通の門と同じです。隣には必ず見える良い門があるので、堅実に行くならそちらへ。', '疾行録に「機縁」を追加：機縁の門で当たりを引くたびに記録され、三段階すべてで霊玉がもらえます。', '雪夜の聖誕祭の間、機縁の門は緑の包み紙に紅と金のリボンを掛けたプレゼントの門に。聖誕祭は 12/26 まで。メリークリスマスイブ！'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

@@ -8,6 +8,7 @@ import { lantern, tree, gift, hat, holly, snowman, hatPlace } from './xmas.js';
 import { springPool, springBeam, springWake } from './spring.js';
 import { demonOrb, snowOrb } from './orb.js';
 import { galeFrame, galeMark, GALE_FRAMES } from './gale.js';
+import { fatePanel, fateSeal } from './fate.js';
 
 const PAL = {
   meadow:  { sky: ['#6fbdf5', '#dff4ff'], haze: '#d9f0dc', road: '#e9d8a8', orb: '#fff7c9', hill: '#7fb98a' },
@@ -237,6 +238,10 @@ export class View {
         if (this.xmas && e.why === 'rock') for (let i = 0; i < 12; i++) this.puff(e.x + (Math.random() - 0.5) * 1.4, 0.4 + Math.random() * 1.8, e.z, 'fx_snow', 0.6);   // 撞上雪人：雪花炸開
         sfx(e.why === 'rock' ? 'sfx_hit' : 'sfx_leak');
       } else if (e.e === 'gate') {
+        if (e.hide) {   // 機緣門揭曉
+          this.floats.push({ str: t(e.good ? 'fateWin' : 'fateLose', { v: gateLabel(e) }), col: e.good ? '#ffe27a' : '#ff8a96', x: e.x, y: 3.4, z: e.z, life: 1.4, big: 1 });
+          if (e.good) for (let i = 0; i < 8; i++) this.puff(e.x + (Math.random() - 0.5) * 2, 1.4 + Math.random() * 1.6, e.z + 4, this.xmas && i % 2 ? 'fx_snow' : 'spark', 0.6);   // 隊伍前方，不貼鏡頭
+        }
         if (e.repel) { this.floats.push({ str: t('repel'), col: '#ffd24a', x: e.x, y: 3.4, z: e.z, life: 1.2, big: 1 }); sfx('sfx_error'); }
         else if (e.good) {
           sfx(e.op === 'wpn' || e.op === 'lvl' ? 'sfx_upgrade' : 'sfx_bloom');
@@ -643,6 +648,7 @@ export class View {
     if (fade <= 0) return;
     for (const gt of e.gates) {
       if (gt.taken) continue;
+      if (gt.hide && !e.used) { this.fateGate(gt, e, fade); continue; }   // 機緣門：還沒走過就不揭曉
       const kind = gt.need ? 'thr' : gt.op === 'wpn' || gt.op === 'lvl' ? 'gold' : isGoodOp(gt.op) ? 'good' : 'bad';
       const [c1, c2] = GATE_COL[kind];
       const tl = this.proj(gt.x0 + 0.08, HT, e.z), br = this.proj(gt.x1 - 0.08, 0, e.z);
@@ -673,6 +679,33 @@ export class View {
       } else this.text(label, cx, y + h * 0.5, size, '#fff', kind === 'bad' ? 'rgba(130,0,25,.9)' : kind === 'gold' ? 'rgba(120,60,0,.9)' : 'rgba(0,50,130,.9)');
     }
     this.A(1);
+  }
+
+  /** 機緣門（第 16 輪）：青玉卦門／聖誕禮物門，門上只有「？」 */
+  fateGate(gt, e, fade) {
+    const g = this.g, HT = 2.7, X = this.xmas ? 1 : 0;
+    const tl = this.proj(gt.x0 + 0.08, HT, e.z), br = this.proj(gt.x1 - 0.08, 0, e.z);
+    const x = tl[0], y = tl[1], w = br[0] - tl[0], h = br[1] - tl[1], k = tl[2];
+    if (!this.fateC || this.fateC.x !== X) this.fateC = { x: X, p: fatePanel(X), s: fateSeal(X) };
+    const pulse = 0.5 + 0.5 * Math.sin(this.time * 4 + gt.x0);
+    this.A(fade);
+    g.drawImage(this.fateC.p, x, y, w, h);
+    g.lineWidth = Math.max(1.5, k * 0.08); g.strokeStyle = '#ffe08a'; g.strokeRect(x, y, w, h);
+    // 金色門楣（兩層），聖誕祭頂上積雪
+    g.fillStyle = '#d99a1c'; g.fillRect(x - k * 0.08, y - k * 0.22, w + k * 0.16, k * 0.24);
+    g.fillStyle = '#ffe08a'; g.fillRect(x - k * 0.14, y - k * 0.3, w + k * 0.28, k * 0.1);
+    if (X) {
+      g.fillStyle = '#f7fbff'; g.beginPath(); g.roundRect(x - k * 0.16, y - k * 0.4, w + k * 0.32, k * 0.13, k * 0.06); g.fill();
+      const bs = Math.min(w * 0.7, k * 1.1);
+      g.drawImage(this.fateC.s, x + w / 2 - bs / 2, y + k * 0.02, bs, bs);   // 頂上蝴蝶結
+    } else {
+      const ss = Math.min(w * 0.92, h * 0.62);
+      this.A(fade * (0.55 + 0.45 * pulse));
+      g.drawImage(this.fateC.s, x + w / 2 - ss / 2, y + h * 0.45 - ss / 2, ss, ss);   // 八卦金環
+      this.A(fade);
+    }
+    const size = Math.min(k * 1.25, w * 0.75) * (1 + 0.06 * pulse);
+    this.text('?', x + w / 2, y + h * (X ? 0.47 : 0.45), size, '#fff3b0', X ? 'rgba(120,10,25,.95)' : 'rgba(10,60,55,.95)');
   }
 
   boss(s) {

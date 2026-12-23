@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 8;
+export const SIM_VER = 9;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -29,6 +29,8 @@ export const LAMP = { segs: [1, 4, 7], hp: 0.35 };
 // 靈泉（第 6 輪）：第 3 關起，第 3、5、9 段中間（和福燈的 1、4、7 段錯開）某一條道上有一汪靈泉，走進去分身 +gift（gift ≈ 預期分身 × k）
 export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flowK: 1.6, flowW: 0.3 };
 // 流泉（第 14 輪）：第 flow 關起，第二汪（第 5 段）在三條道間左右流動，分身多 flowK 倍；x 只看和隊伍的距離 d（規則、機器人、畫面共用）
+// 機緣門（第 16 輪）：第 6 關起每關一道、第 12 關起兩道門藏住數字；好門加成，壞門照舊
+export const FATE = { from: 6, two: 12, add: 1.6 };
 export const flowX = (e, d) => 2 * Math.sin(e.ph + d * SPRING.flowW);
 // 首領招式（第 7 輪）：第 4 關起，首領出手時招式和普通落雷交替，一開場（first 秒）就先出招。sweep 連環雷＝三條道照順序落雷（gap 秒一道）；
 // orb 滾地妖珠＝沿著道滾過來（第 10 關起兩顆），射破給靈玉、撞上損失 loss。拖過 rage 秒後只剩全場攻擊。
@@ -249,6 +251,22 @@ export function genLevel(level, opt = {}) {
     if (flow) { e.flow = true; e.ph = (level * 1.7 + 0.6) % (Math.PI * 2); e.x = flowX(e, e.z); }
     ents.push(e);
   });
+  // 機緣門：再一條亂數挑門（關卡排法、est 都不變）。同排一定留一道看得見的好門
+  if (level >= FATE.from) {
+    const rf = rng32(level * 49979687 + 3 + (opt.seed || 0));
+    const rows = ents.filter(e => e.k === 'gate' && e.z > 30 && e.gates.length >= 2 && !e.gates.some(g => g.need)
+      && e.gates.some(g => g.op === 'add' || g.op === 'mul' || g.op === 'sub' || g.op === 'div'));
+    for (let n = level >= FATE.two ? 2 : 1; n > 0 && rows.length; n--) {
+      const row = rows.splice(Math.floor(rf() * rows.length), 1)[0];
+      const cand = row.gates.filter(g => ['add', 'mul', 'sub', 'div'].includes(g.op)
+        && row.gates.some(o => o !== g && isGoodOp(o.op)));
+      if (!cand.length) { n++; continue; }
+      const g = cand[Math.floor(rf() * cand.length)];
+      g.hide = true;
+      if (g.op === 'add') g.val = Math.round(g.val * FATE.add);
+      else if (g.op === 'mul') g.val = Math.min(3, g.val + 1);
+    }
+  }
   // 聖誕禮盒：再一條亂數
   const rb = rng32((opt.seed || 0) + 7331);
   for (const B of boxes) {
@@ -530,7 +548,9 @@ export function step(s, targetX) {
           s.wlv = res.wlv;
           if (res.count < before) lose(s, before - res.count, 'gate'); else s.count = res.count;
         }
-        s.events.push({ e: 'gate', op: g.op, val: g.val, repel: !!res.repel, good: !res.repel && res.count >= before, x: (g.x0 + g.x1) / 2, z: e.z });
+        const good = !res.repel && res.count >= before;
+        if (g.hide && good) s.fates = (s.fates || 0) + 1;   // 疾行錄「機緣」
+        s.events.push({ e: 'gate', op: g.op, val: g.val, repel: !!res.repel, good, hide: !!g.hide, x: (g.x0 + g.x1) / 2, z: e.z });
       }
     } else if (e.k === 'foe') {
       if (!e.dead && Math.abs(e.z - s.z) < 0.7 && Math.abs(e.x - s.x) < e.r + R * (e.call ? 0.5 : 1)) {   // 喚出的小妖排成一排、只留一條道，判定放窄，大隊伍也鑽得過空道
@@ -630,6 +650,7 @@ export function botTarget(s) {
   if (gate && (first === gate || gate.z - s.z < 7)) {
     let best = null, bv = -1;
     for (const g of gate.gates) {
+      if (g.hide) continue;   // 機器人不猜機緣門
       const res = gateResult(s.count, s.wlv, g);
       let v = res.count * (1 + 0.4 * (res.wlv - 1)) / (1 + 0.4 * (s.wlv - 1));
       if (g.op === 'wpn' && !res.repel) v = s.count * (g.val === s.wpn ? 1 : 1.02);
