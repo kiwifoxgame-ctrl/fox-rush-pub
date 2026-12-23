@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 9;
+export const SIM_VER = 10;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -33,6 +33,8 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flow
 // 機緣門（第 16 輪）：第 6 關起每關一道、第 12 關起兩道門藏住數字；好門加成，壞門照舊
 // 半掩門（第 17 輪）：第 12 關起的第二道機緣門露出符號（＋／×／−／÷）只藏數字（g.half）；加成照舊、不多抽亂數
 export const FATE = { from: 6, two: 12, add: 1.6 };
+// 金睛精怪（第 18 輪）：第 7 關起每關兩隻（第 15 關起三隻）異獸血較厚、打倒給大量靈玉；用另一條亂數挑，關卡排法與 est 不變
+export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3 };
 export const flowX = (e, d) => 2 * Math.sin(e.ph + d * SPRING.flowW);
 // 首領招式（第 7 輪）：第 4 關起，首領出手時招式和普通落雷交替，一開場（first 秒）就先出招。sweep 連環雷＝三條道照順序落雷（gap 秒一道）；
 // orb 滾地妖珠＝沿著道滾過來（第 10 關起兩顆），射破給靈玉、撞上損失 loss。拖過 rage 秒後只剩全場攻擊。
@@ -272,6 +274,16 @@ export function genLevel(level, opt = {}) {
       else if (g.op === 'mul') g.val = Math.min(3, g.val + 1);
     }
   }
+  // 金睛精怪：再一條亂數挑異獸（關卡排法、est 不變），同一排最多一隻
+  if (level >= ELITE.from) {
+    const re = rng32(level * 2654435 + 17 + (opt.seed || 0));
+    const foes = ents.filter(e => e.k === 'foe' && e.z > 50);
+    for (let n = level >= ELITE.more ? 3 : 2; n > 0 && foes.length; n--) {
+      const e = foes[Math.floor(re() * foes.length)];
+      e.elite = true; e.hp *= ELITE.hp; e.hpMax = e.hp;
+      for (let i = foes.length - 1; i >= 0; i--) if (Math.abs(foes[i].z - e.z) < 3) foes.splice(i, 1);
+    }
+  }
   // 聖誕禮盒：再一條亂數
   const rb = rng32((opt.seed || 0) + 7331);
   for (const B of boxes) {
@@ -353,9 +365,10 @@ function damage(s, e, dmg, isBoss) {
     s.events.push({ e: 'orbdie', x: e.x, z: e.z, jade: j });
   } else if (e.k === 'foe') {
     s.kills++;
-    const j = Math.max(1, Math.round(e.pow * 0.25 * s.jadeMul));
+    const j = Math.max(1, Math.round((e.elite ? e.pow * 0.25 * ELITE.jade + 4 + s.level : e.pow * 0.25) * s.jadeMul));
     s.jade += j;
-    s.events.push({ e: 'kill', x: e.x, z: e.z, jade: j });
+    if (e.elite) s.elites = (s.elites || 0) + 1;
+    s.events.push({ e: 'kill', x: e.x, z: e.z, jade: j, elite: !!e.elite });
   } else {
     s.count = Math.min(MAX_COUNT, s.count + e.gift);
     s.urns = (s.urns || 0) + 1;

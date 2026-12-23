@@ -109,6 +109,7 @@ export const DICT = {
   home: ['回主畫面', '回主画面', 'Home', 'ホームへ'],
   springGet: ['靈泉 分身 +{n}', '灵泉 分身 +{n}', 'Spirit Spring +{n}', '霊泉 分身 +{n}'],
   flowGet: ['流泉 分身 +{n}', '流泉 分身 +{n}', 'Drifting Spring +{n}', '流泉 分身 +{n}'],
+  eliteKill: ['金睛精怪 靈玉 +{n}', '金睛精怪 灵玉 +{n}', 'Elite down! Jade +{n}', '金睛の精怪 霊玉 +{n}'],
   fateWin: ['機緣！{v}', '机缘！{v}', 'Fortune! {v}', '機縁！{v}'],
   fateLose: ['落空 {v}', '落空 {v}', 'No luck {v}', 'はずれ {v}'],
   r_assisted: ['自動遊玩／快轉的局不給靈玉、不推進關卡', '自动游玩／快转的局不给灵玉、不推进关卡', 'Auto-play / fast-forward runs give no jade or progress', '自動プレイ／早送りでは霊玉も進行も得られません'],
@@ -250,6 +251,8 @@ export const DICT = {
   fd_flows: ['接住 {n} 汪流動的流泉', '接住 {n} 汪流动的流泉', 'Catch {n} drifting spirit springs', '流れる霊泉を {n} 回つかまえる'],
   fn_fates: ['機緣', '机缘', 'Fortune Seeker', '機縁'],
   fd_fates: ['在機緣門拿到 {n} 次好結果', '在机缘门拿到 {n} 次好结果', 'Win {n} times at Fortune Gates', '機縁の門で {n} 回当たりを引く'],
+  fn_elites: ['降精', '降精', 'Elite Hunter', '精怪退治'],
+  fd_elites: ['打倒 {n} 隻金睛精怪', '打倒 {n} 只金睛精怪', 'Defeat {n} golden-eyed elites', '金睛の精怪を {n} 体倒す'],
   fn_trials: ['日日精進', '日日精进', 'Daily Devotion', '日々精進'],
   fd_trials: ['通過 {n} 天的每日試煉', '通过 {n} 天的每日试炼', 'Clear daily trials: {n}', '毎日の試練を {n} 日クリア'],
   // 每日試煉

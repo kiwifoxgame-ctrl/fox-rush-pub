@@ -1,7 +1,8 @@
 // 局內畫面：偽 3D 跑道（地板逐列貼圖）、門、敵人、分身隊伍、彈幕與特效。只讀 state，不改規則。
 // 效能（手機 60fps）：地面畫在低解析度緩衝、文字／分身變體／雲／門板進動態圖集、同色路面合併成一次 fill、
 // 影子與疊加發光各自集中一趟、狀態只在改變時才送、每格不配置閉包（物件池）。量測：node tools/perf.mjs
-import { ROAD, squadR, heroOf, isGoodOp, laneOf, flowX } from '../core/rules.js';
+import { ROAD, squadR, heroOf, isGoodOp, laneOf, flowX, ELITE } from '../core/rules.js';
+import { eliteRing, eliteAura } from './elite.js';
 import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
 import { lantern, tree, gift, hat, holly, snowman, hatPlace } from './xmas.js';
@@ -250,7 +251,13 @@ export class View {
           sfx(e.op === 'wpn' || e.op === 'lvl' ? 'sfx_upgrade' : 'sfx_bloom');
           for (let i = 0; i < 10; i++) this.puff(e.x + (Math.random() - 0.5) * 2, 1 + Math.random() * 1.5, e.z, 'petal');
         }
-      } else if (e.e === 'kill') { this.fx.push({ k: 'burst', x: e.x, y: 0.8, z: e.z, life: 0.3, t0: 0.3, size: 2 }); sfx('sfx_kill'); }
+      } else if (e.e === 'kill') {
+        this.fx.push({ k: 'burst', x: e.x, y: 0.8, z: e.z, life: 0.3, t0: 0.3, size: e.elite ? 3.2 : 2 }); sfx('sfx_kill');
+        if (e.elite) {   // 金睛精怪：金火花＋靈玉飄字
+          for (let i = 0; i < 10; i++) this.puff(e.x + (Math.random() - 0.5) * 1.2, 1 + Math.random() * 1.5, e.z, i % 3 ? 'spark' : (this.xmas ? 'fx_snow' : 'spark'), 0.8);
+          this.floats.push({ str: t('eliteKill', { n: e.jade }), col: '#ffd24a', x: e.x, y: 2.8, z: e.z, life: 1.2 }); sfx('sfx_coin');
+        }
+      }
       else if (e.e === 'boom') this.fx.push({ k: 'ring', x: e.x, y: 0.2, z: e.z, life: 0.35, t0: 0.35, size: 3.4 });
       else if (e.e === 'hit') { if (Math.random() < 0.5) this.puff(e.x, 0.9, e.z, 'spark', 0.25); if (e.boss) sfx('sfx_hit'); }
       else if (e.e === 'urn') { this.fx.push({ k: 'burst', x: e.x, y: 0.7, z: e.z, life: 0.3, t0: 0.3, size: 2.4 }); sfx('sfx_bloom'); }
@@ -397,10 +404,22 @@ export class View {
         const e = it.e, k = it.s;
         if (it.k === 4 && this.xmas) this.blit(this.dyn.c, this.xr('gift' + Math.floor(hash(e.z) * 3)), it.x, it.y, k * 1.25, 0, 0);   // 聖誕祭：寶甕換成禮物盒
         else if (it.k === 3 && this.xmas) this.blit(this.dyn.c, this.xr('sman'), it.x, it.y, k * 1.9, 0, 0);   // 聖誕祭：岩石換成狐耳雪人（碰撞不變）
-        else this.spr(it.k === 3 ? 'rock' : it.k === 4 ? 'urn' : e.sprite, it.x, it.y, k * it.a);
-        if (it.k === 2 && this.xmas && k > 4) this.xhat(e.sprite, it.x, it.y, k * it.a);
+        else {
+          const el = it.k === 2 && e.elite, hu = k * it.a * (el ? ELITE.size : 1);   // 金睛精怪：腳下符陣、身後金光、體型大一點
+          if (el) {
+          if (!this.eliteC) this.eliteC = [eliteRing(false), eliteRing(true), eliteAura(false), eliteAura(true)];
+          const x = this.xmas ? 1 : 0, C = this.eliteC, rw = k * 3.2 * (1 + Math.sin(this.time * 4 + e.z) * 0.05);
+          const fr = this.dyn.get('ering' + x, C[x].width, C[x].height, g => g.drawImage(C[x], 0, 0));
+          const fa = this.dyn.get('eaura' + x, C[2 + x].width, C[2 + x].height, g => g.drawImage(C[2 + x], 0, 0));
+          this.blit(this.dyn.c, fr, it.x, it.y, rw / 2.6, 1, 0);
+          this.A(0.8 + 0.2 * Math.sin(this.time * 5 + e.z)); this.C('lighter'); this.blit(this.dyn.c, fa, it.x, it.y + hu * 0.3, hu * 1.7, 0, 0); this.C('source-over'); this.A(1);
+          }
+          this.spr(it.k === 3 ? 'rock' : it.k === 4 ? 'urn' : e.sprite, it.x, it.y, hu);
+          if (it.k === 2 && this.xmas && k > 4) this.xhat(e.sprite, it.x, it.y, hu);
+          if (el) { this.C('lighter'); for (let i = 0; i < 3; i++) { const a = this.time * 2.2 + i * 2.094 + e.z; this.spr('spark', it.x + Math.cos(a) * hu * 0.45, it.y - hu * (0.4 + 0.3 * Math.sin(a * 1.3 + i)), k * 0.45, 1, a); } this.C('source-over'); }   // 繞身金火花
+        }
         if (it.k === 3 || k < 6) break;
-        if (it.k === 2) { this.bar(it.x, it.y, k, 1.6, e.hp / e.hpMax, '#ff5466'); this.text('−' + Math.ceil(e.pow * e.hp / e.hpMax), it.x, it.y - k * 1.95, k * 0.5, '#ffe3e6', 'rgba(140,10,30,.9)'); }
+        if (it.k === 2) { const u = e.elite ? ELITE.size : 1; this.bar(it.x, it.y, k, 1.6 * u, e.hp / e.hpMax, e.elite ? '#ffc23a' : '#ff5466'); this.text('−' + Math.ceil(e.pow * e.hp / e.hpMax), it.x, it.y - k * 1.95 * u, k * 0.5, e.elite ? '#fff2c0' : '#ffe3e6', e.elite ? 'rgba(130,70,0,.92)' : 'rgba(140,10,30,.9)'); }
         else { this.bar(it.x, it.y, k, 1.5, e.hp / e.hpMax, '#ffd24a'); this.text('+' + e.gift, it.x, it.y - k * 1.85, k * 0.5, '#e9ffe4', 'rgba(20,110,40,.9)'); }
         break;
       }

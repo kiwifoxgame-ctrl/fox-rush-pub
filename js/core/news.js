@@ -170,6 +170,16 @@ export const NEWS = [
       ja: ['12/24・12/25 の二日間は聖誕の夜：各ステージの真ん中の福灯が金の福灯になり、霊玉がいつもの 3 倍に。ホーム画面の提灯も紅と金の交互になります。', 'ステージ 12 から、各ステージ二つ目の機縁の門が半開きの門に：＋・×・−・÷ の記号だけが見えて、数字は隠れたまま。当たりかはずれかは分かっても、いくつかはくぐってのお楽しみ。', '聖誕祭は 12/26 まで。メリークリスマス！'],
     },
   },
+  {
+    id: 18, date: '2026-12-24',
+    title: { 'zh-Hant': '金睛精怪現身', 'zh-Hans': '金睛精怪现身', en: 'Golden-eyed Elites appear', ja: '金睛の精怪あらわる' },
+    body: {
+      'zh-Hant': ['第 7 關起，每關有兩隻異獸化成金睛精怪（第 15 關起三隻）：腳下踩著金色八卦符陣、身後一圈金光，血比較厚，打倒可以拿到一大把靈玉。', '聖誕祭期間符陣換成朱紅金邊、綴著冬青與紅果。', '疾行錄新增「降精」：打倒金睛精怪。', '聖誕祭到 12/26，聖誕夜金福燈 12/24、12/25 登場，祝大家聖誕快樂！'],
+      'zh-Hans': ['第 7 关起，每关有两只异兽化成金睛精怪（第 15 关起三只）：脚下踩着金色八卦符阵、身后一圈金光，血比较厚，打倒可以拿到一大把灵玉。', '圣诞祭期间符阵换成朱红金边、缀着冬青与红果。', '疾行录新增「降精」：打倒金睛精怪。', '圣诞祭到 12/26，圣诞夜金福灯 12/24、12/25 登场，祝大家圣诞快乐！'],
+      en: ['From stage 7, two beasts in every stage (three from stage 15) become Golden-eyed Elites: they stand on a golden trigram seal with a halo of light, take more hits, and drop a big handful of jade.', 'During the Yule Fest their seal turns crimson and gold, trimmed with holly and red berries.', 'New Chronicle entry "Elite Hunter": defeat Golden-eyed Elites.', 'The Yule Fest runs until Dec 26, with Golden Lanterns on Dec 24–25 — merry Christmas!'],
+      ja: ['ステージ 7 から、各ステージ 2 体の異獣が金睛の精怪に（ステージ 15 からは 3 体）：足元に金の八卦の陣、背中に金の光をまとい、体力が高めですが、倒すと霊玉をたっぷり落とします。', 'クリスマス祭の間は陣が紅と金になり、ヒイラギと赤い実で飾られます。', '疾走録に「精怪退治」を追加：金睛の精怪を倒そう。', '聖誕祭は 12/26 まで、金の福灯は 12/24・12/25 に登場。メリークリスマス！'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);
