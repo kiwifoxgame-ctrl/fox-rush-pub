@@ -160,6 +160,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 #home>*:not(.xmas-cv){position:relative;z-index:1}
 .xmas-box{display:flex;align-items:center;gap:10px;margin-top:10px;padding:6px 8px 6px 14px;border-radius:999px;max-width:100%;
   background:linear-gradient(90deg,rgba(150,16,28,.88),rgba(196,32,40,.88));border:2px solid #ffd56a;box-shadow:0 3px 10px rgba(60,0,10,.45)}
+.xmas-box.eve{background:linear-gradient(90deg,rgba(150,16,28,.9),rgba(196,32,40,.9) 55%,rgba(200,140,20,.9));box-shadow:0 0 14px rgba(255,210,90,.55),0 3px 10px rgba(60,0,10,.45)}
 .xmas-box span{font-weight:900;font-size:15px;color:#fff6d8;text-shadow:0 1px 2px rgba(60,0,10,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .xmas-box .btn.small{flex:none;background:linear-gradient(#ffe38a,#e0a020);color:#6b1208;border-color:#fff3c4;white-space:nowrap}
 .xmas-box .btn.small:disabled{background:rgba(255,255,255,.2);color:#ffe9c9;border-color:rgba(255,236,190,.5)}

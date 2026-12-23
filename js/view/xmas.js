@@ -2,33 +2,35 @@
 // 先畫到離屏 canvas，局內與主畫面再縮放貼上。色調跟遊戲的東方仙狐風：朱紅、金、墨綠、雪白。
 const mk = (w, h, fn) => { const c = document.createElement('canvas'); c.width = w; c.height = h; fn(c.getContext('2d'), w, h); return c; };
 
-/** 紅燈籠（直式，上下金蓋、金穗），w:h = 1:1.9；頂端是掛繩起點 */
-export function lantern(S = 128) {
+/** 紅燈籠（直式，上下金蓋、金穗），w:h = 1:1.9；頂端是掛繩起點。gold＝聖誕夜金福燈（金燈身、朱紅蓋與穗、朱底金字） */
+export function lantern(S = 128, gold = false) {
   return mk(S, Math.round(S * 1.9), (g, w, h) => {
     const cx = w / 2, top = h * 0.1, bh = h * 0.5, by = top + h * 0.06, rw = w * 0.44;
     // 掛繩
     g.strokeStyle = '#5a2a10'; g.lineWidth = w * 0.03; g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, top + 2); g.stroke();
     // 光暈
     const hl = g.createRadialGradient(cx, by + bh / 2, 2, cx, by + bh / 2, w * 0.5);
-    hl.addColorStop(0, 'rgba(255,200,90,.45)'); hl.addColorStop(1, 'rgba(255,160,60,0)');
+    hl.addColorStop(0, gold ? 'rgba(255,236,140,.6)' : 'rgba(255,200,90,.45)'); hl.addColorStop(1, 'rgba(255,160,60,0)');
     g.fillStyle = hl; g.fillRect(0, by - w * 0.1, w, bh + w * 0.2);
     // 燈身
     const bg = g.createRadialGradient(cx - rw * 0.25, by + bh * 0.4, rw * 0.1, cx, by + bh / 2, rw * 1.1);
-    bg.addColorStop(0, '#ff8a5c'); bg.addColorStop(0.45, '#e5262b'); bg.addColorStop(1, '#8e0f1c');
+    if (gold) { bg.addColorStop(0, '#fffbe0'); bg.addColorStop(0.45, '#f4bf3a'); bg.addColorStop(1, '#9a5e08'); }
+    else { bg.addColorStop(0, '#ff8a5c'); bg.addColorStop(0.45, '#e5262b'); bg.addColorStop(1, '#8e0f1c'); }
     g.fillStyle = bg; g.beginPath(); g.ellipse(cx, by + bh / 2, rw, bh / 2, 0, 0, Math.PI * 2); g.fill();
     // 竹骨
-    g.strokeStyle = 'rgba(120,10,20,.55)'; g.lineWidth = w * 0.018;
+    g.strokeStyle = gold ? 'rgba(130,70,0,.5)' : 'rgba(120,10,20,.55)'; g.lineWidth = w * 0.018;
     for (const k of [-0.62, -0.25, 0.25, 0.62]) { g.beginPath(); g.ellipse(cx, by + bh / 2, rw * Math.abs(k), bh / 2, 0, 0, Math.PI * 2); g.stroke(); }
     // 福字圓
-    g.fillStyle = '#ffd56a'; g.beginPath(); g.arc(cx, by + bh / 2, rw * 0.36, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#c4161c'; g.font = `900 ${rw * 0.5}px "Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",serif`;
+    g.fillStyle = gold ? '#c4161c' : '#ffd56a'; g.beginPath(); g.arc(cx, by + bh / 2, rw * 0.36, 0, Math.PI * 2); g.fill();
+    if (gold) { g.strokeStyle = '#fff0b0'; g.lineWidth = w * 0.02; g.stroke(); }
+    g.fillStyle = gold ? '#ffe38a' : '#c4161c'; g.font = `900 ${rw * 0.5}px "Microsoft JhengHei","PingFang TC","Noto Sans CJK TC",serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('福', cx, by + bh / 2 + rw * 0.03);
     // 上下金蓋
-    const cap = (y, hh) => { const cg = g.createLinearGradient(0, y, 0, y + hh); cg.addColorStop(0, '#ffe38a'); cg.addColorStop(1, '#b97a12'); g.fillStyle = cg; g.beginPath(); g.roundRect(cx - rw * 0.55, y, rw * 1.1, hh, hh * 0.3); g.fill(); };
+    const cap = (y, hh) => { const cg = g.createLinearGradient(0, y, 0, y + hh); if (gold) { cg.addColorStop(0, '#e8383c'); cg.addColorStop(1, '#8e0f1c'); } else { cg.addColorStop(0, '#ffe38a'); cg.addColorStop(1, '#b97a12'); } g.fillStyle = cg; g.beginPath(); g.roundRect(cx - rw * 0.55, y, rw * 1.1, hh, hh * 0.3); g.fill(); };
     cap(top, h * 0.07); cap(by + bh - h * 0.02, h * 0.07);
     // 金穗
     const ty = by + bh + h * 0.05;
-    g.strokeStyle = '#f2b52a'; g.lineWidth = w * 0.022; g.lineCap = 'round';
+    g.strokeStyle = gold ? '#d3203a' : '#f2b52a'; g.lineWidth = w * 0.022; g.lineCap = 'round';
     for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(cx + i * w * 0.035, ty); g.lineTo(cx + i * w * 0.045, h - 2); g.stroke(); }
     g.fillStyle = '#ffe38a'; g.beginPath(); g.arc(cx, ty, w * 0.06, 0, Math.PI * 2); g.fill();
   });

@@ -92,6 +92,7 @@ export const DICT = {
   awaken: ['{w} 覺醒！', '{w} 觉醒！', '{w} Awakened!', '{w} 覚醒！'],
   awakenTag: ['覺醒', '觉醒', 'MAX★', '覚醒'],
   lampJade: ['福燈 靈玉 +{n}', '福灯 灵玉 +{n}', 'Lantern +{n} jade', '福灯 霊玉 +{n}'],
+  glampJade: ['金福燈 靈玉 +{n}', '金福灯 灵玉 +{n}', 'Golden lantern +{n} jade', '金の福灯 霊玉 +{n}'],
   hint: ['左右拖曳（或 ← →）選門', '左右拖动（或 ← →）选门', 'Drag left / right (or ← →) to pick a gate', '左右にドラッグ（← →）で門を選ぶ'],
   hintBoss: ['避開紅色區域！', '避开红色区域！', 'Avoid the red zones!', '赤いエリアを避けろ！'],
 
@@ -291,6 +292,7 @@ export const DICT = {
   taleYule: ['聖誕限定', '圣诞限定', 'Yule special', '聖誕限定'],
   // 聖誕祭（12/20–12/26）
   xmasTitle: ['🎄 雪夜聖誕祭', '🎄 雪夜圣诞祭', '🎄 Snowy Yule Fest', '🎄 雪夜の聖誕祭'],
+  xmasEve: ['🔔 聖誕夜・金福燈', '🔔 圣诞夜・金福灯', '🔔 Golden Yule Eve', '🔔 聖夜の金福灯'],
   xmasGift: ['🧧 紅包 +{n}', '🧧 红包 +{n}', '🎁 Gift +{n}', '🎁 プレゼント +{n}'],
   xmasGot: ['今日已領', '今日已领', 'Claimed', '受取済み'],
   xmasThanks: ['收到聖誕紅包：靈玉 +{n}', '收到圣诞红包：灵玉 +{n}', 'Holiday gift: +{n} jade', 'クリスマスプレゼント：霊玉 +{n}'],

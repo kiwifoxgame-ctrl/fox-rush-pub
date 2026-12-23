@@ -160,6 +160,16 @@ export const NEWS = [
       ja: ['ステージ 6 から、各ステージに数字を隠して「？」だけを掲げた門が一つ現れます——機縁の門です（ステージ 12 からは二つ）。くぐってみるまで分かりません：当たりは普通の門より大きく（足し算は 6 割増し、×2 は ×3 に）、はずれは普通の門と同じです。隣には必ず見える良い門があるので、堅実に行くならそちらへ。', '疾行録に「機縁」を追加：機縁の門で当たりを引くたびに記録され、三段階すべてで霊玉がもらえます。', '雪夜の聖誕祭の間、機縁の門は緑の包み紙に紅と金のリボンを掛けたプレゼントの門に。聖誕祭は 12/26 まで。メリークリスマスイブ！'],
     },
   },
+  {
+    id: 17, date: '2026-12-23',
+    title: { 'zh-Hant': '聖誕夜金福燈與半掩門', 'zh-Hans': '圣诞夜金福灯与半掩门', en: 'Yule Eve lanterns & Half-veiled Gates', ja: '聖誕の夜の金の福灯と半開きの門' },
+    body: {
+      'zh-Hant': ['12/24、12/25 兩天是聖誕夜：每關中間那盞福燈變成金福燈，靈玉是平常的 3 倍；主畫面的燈籠也換成紅金交錯。', '第 12 關起，每關第二道機緣門變成半掩門：露出 ＋、×、−、÷ 符號，只藏住數字。看得到是好是壞，但到底多少還是要走進去才知道。', '聖誕祭到 12/26，祝大家聖誕快樂！'],
+      'zh-Hans': ['12/24、12/25 两天是圣诞夜：每关中间那盏福灯变成金福灯，灵玉是平常的 3 倍；主画面的灯笼也换成红金交错。', '第 12 关起，每关第二道机缘门变成半掩门：露出 ＋、×、−、÷ 符号，只藏住数字。看得到是好是坏，但到底多少还是要走进去才知道。', '圣诞祭到 12/26，祝大家圣诞快乐！'],
+      en: ['Dec 24 and 25 are Yule Eve: the middle lantern of every stage turns into a Golden Lantern worth 3× the jade, and the home-screen lanterns alternate red and gold.', 'From stage 12, the second Fortune Gate of each stage is Half-veiled: it shows its sign (+, ×, −, ÷) and hides only the number. You can tell good from bad, but how much is still a surprise.', 'The Yule Fest runs until Dec 26 — merry Christmas!'],
+      ja: ['12/24・12/25 の二日間は聖誕の夜：各ステージの真ん中の福灯が金の福灯になり、霊玉がいつもの 3 倍に。ホーム画面の提灯も紅と金の交互になります。', 'ステージ 12 から、各ステージ二つ目の機縁の門が半開きの門に：＋・×・−・÷ の記号だけが見えて、数字は隠れたまま。当たりかはずれかは分かっても、いくつかはくぐってのお楽しみ。', '聖誕祭は 12/26 まで。メリークリスマス！'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

@@ -25,11 +25,13 @@ export const MAX_WLV = 6;
 // 武器覺醒：升到 MAX_WLV 時，傷害再 ×AWAKEN.dmg、貫穿 +AWAKEN.pierce、子彈變大發金光（第 5 輪）
 export const AWAKEN = { dmg: 1.15, pierce: 1 };
 // 聖誕祭福燈：活動期間每關三盞浮在路上，射破掉靈玉（不擋路、不扣分身；只給靈玉，不影響輸贏）
-export const LAMP = { segs: [1, 4, 7], hp: 0.35 };
+export const LAMP = { segs: [1, 4, 7], hp: 0.35, gold: 3, goldHp: 1.6 };
+// 聖誕夜金福燈（第 17 輪）：12/24–25（createRun 的 opt.eve）中間那盞（第 4 段）變金福燈：靈玉 ×gold、血 ×goldHp。不多抽亂數、位置不變
 // 靈泉（第 6 輪）：第 3 關起，第 3、5、9 段中間（和福燈的 1、4、7 段錯開）某一條道上有一汪靈泉，走進去分身 +gift（gift ≈ 預期分身 × k）
 export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flowK: 1.6, flowW: 0.3 };
 // 流泉（第 14 輪）：第 flow 關起，第二汪（第 5 段）在三條道間左右流動，分身多 flowK 倍；x 只看和隊伍的距離 d（規則、機器人、畫面共用）
 // 機緣門（第 16 輪）：第 6 關起每關一道、第 12 關起兩道門藏住數字；好門加成，壞門照舊
+// 半掩門（第 17 輪）：第 12 關起的第二道機緣門露出符號（＋／×／−／÷）只藏數字（g.half）；加成照舊、不多抽亂數
 export const FATE = { from: 6, two: 12, add: 1.6 };
 export const flowX = (e, d) => 2 * Math.sin(e.ph + d * SPRING.flowW);
 // 首領招式（第 7 輪）：第 4 關起，首領出手時招式和普通落雷交替，一開場（first 秒）就先出招。sweep 連環雷＝三條道照順序落雷（gap 秒一道）；
@@ -223,7 +225,7 @@ export function genLevel(level, opt = {}) {
   let z = 30;
   const lamps = [], springs = [], boxes = [];
   for (let i = 0; i < segs; i++, z += SEG) {
-    if (opt.xmas && LAMP.segs.includes(i)) lamps.push({ z: z + SEG / 2, est, estW });
+    if (opt.xmas && LAMP.segs.includes(i)) lamps.push({ z: z + SEG / 2, est, estW, gold: !!opt.eve && i === LAMP.segs[1] });
     if (T === 'tide' || (level >= SPRING.from && SPRING.segs.includes(i))) springs.push({ z: z + SEG / 2, est });
     if (T && opt.xmas && i % 2 === 0) boxes.push({ z: z + 17, est, estW });
     const m = i % 6;
@@ -240,8 +242,10 @@ export function genLevel(level, opt = {}) {
   // 福燈另外用一條亂數，不影響原本關卡的排法
   const rl = rng32(level * 104729 + 7);
   for (const L of lamps) {
-    const hp = Math.max(4, Math.pow(L.est, 0.85) * 3.33 * wMul(L.estW) * LAMP.hp);
-    ents.push({ k: 'lamp', z: L.z, x: -2 + Math.floor(rl() * 3) * 2, hp, hpMax: hp, r: 0.6, v: 6 + level, dead: false });
+    const hp = Math.max(4, Math.pow(L.est, 0.85) * 3.33 * wMul(L.estW) * LAMP.hp) * (L.gold ? LAMP.goldHp : 1);
+    const e = { k: 'lamp', z: L.z, x: -2 + Math.floor(rl() * 3) * 2, hp, hpMax: hp, r: 0.6, v: (6 + level) * (L.gold ? LAMP.gold : 1), dead: false };
+    if (L.gold) e.gold = true;
+    ents.push(e);
   }
   // 靈泉也用另一條亂數（原本關卡排法不變）
   const rs = rng32(level * 15485863 + 29);
@@ -263,6 +267,7 @@ export function genLevel(level, opt = {}) {
       if (!cand.length) { n++; continue; }
       const g = cand[Math.floor(rf() * cand.length)];
       g.hide = true;
+      if (n === 1 && level >= FATE.two) g.half = true;   // 第二道是半掩門：看得到符號
       if (g.op === 'add') g.val = Math.round(g.val * FATE.add);
       else if (g.op === 'mul') g.val = Math.min(3, g.val + 1);
     }
@@ -287,7 +292,7 @@ export function createRun(level, opt = {}) {
   if (hero.id === 'chili') start += 2;
   const T = opt.trial || '';
   if (T === 'lone') start = Math.max(2, Math.round(start * TRIAL.lone.start));
-  const lv = genLevel(level, { xmas: !!opt.xmas, trial: T, seed: opt.seed, theme: opt.theme });
+  const lv = genLevel(level, { xmas: !!opt.xmas, eve: !!opt.xmas && !!opt.eve, trial: T, seed: opt.seed, theme: opt.theme });
   return {
     level, trial: T, spd: SPEED * (T === 'swift' ? TRIAL.swift.spd : 1), theme: lv.theme, hero: hero.id, length: lv.length, par: lv.est,
     t: 0, z: 0, x: 0, count: start, peak: start,
@@ -341,7 +346,7 @@ function damage(s, e, dmg, isBoss) {
   if (e.k === 'lamp') {
     const j = Math.max(1, Math.round(e.v * s.jadeMul));
     s.jade += j; s.lamps++;
-    s.events.push({ e: 'lamp', x: e.x, z: e.z, jade: j });
+    s.events.push({ e: 'lamp', x: e.x, z: e.z, jade: j, gold: !!e.gold });
   } else if (e.k === 'orb') {
     const j = Math.max(1, Math.round(e.v * s.jadeMul));
     s.jade += j; s.orbs = (s.orbs || 0) + 1;

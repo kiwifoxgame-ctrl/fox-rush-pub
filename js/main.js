@@ -11,7 +11,7 @@ import { createAds } from './core/ads.js';
 import { createIap } from './core/iap.js';
 import { View as View2D } from './view/render.js';
 import { View as ViewGL, glSupported } from './view/render_gl.js';
-import { xmasOn, giftReady, claimGift, XMAS } from './core/event.js';
+import { xmasOn, eveOn, giftReady, claimGift, XMAS } from './core/event.js';
 import { featList, featState, readyCount, claimFeat, claimAll, featReached, recordRun } from './core/feats.js';
 import { DAILY, dailyOf, dailyOpen, dailyLevel, dailyReady, claimDaily, dailyRun } from './core/daily.js';
 import { TALE_JADE, taleList, taleOpen, taleRead, taleNew, taleCover, taleStage, taleText, readTale } from './core/tales.js';
@@ -35,7 +35,8 @@ let view = USE_GL ? new ViewGL($('cv')) : new View2D($('cv'));
 // 聖誕祭：本地時間 12/20–12/26 自動開；?xmas=1／?xmas=0 測試用強制開關
 const XMAS_TEST = DEV ? Q.get('xmas') : null;   // ?xmas=1／0 只在本機開發有效（公開網頁照日期）
 const XMAS_ON = xmasOn(new Date(), XMAS_TEST);
-const GIFT_ANY = XMAS_TEST === '1';
+const EVE_ON = XMAS_ON && eveOn(new Date(), XMAS_TEST);   // 聖誕夜 12/24–25：金福燈（第 17 輪）
+const GIFT_ANY = XMAS_TEST === '1' || XMAS_TEST === 'eve';
 view.setXmas(XMAS_ON);
 const cloud = createCloud({ store, base: window.FR_API || '', lang: getLang, slot: SLOT });
 /** 試玩上限是否生效：白名單帳號（伺服器 TRIAL_FULL）不受限 */
@@ -152,8 +153,9 @@ function refreshXmas() {
   $('home').classList.toggle('yule', XMAS_ON);   // 雪夜背景圖
   $('xmasBox').classList.toggle('hidden', !XMAS_ON); $('xmasCv').classList.toggle('hidden', !XMAS_ON); $('homeHat').classList.toggle('hidden', !XMAS_ON);
   if (!XMAS_ON) return;
-  if (!xHome) { xHome = { lan: lantern(96), hat: hat(160) }; $('homeHat').src = xHome.hat.toDataURL(); }
-  $('xmasTitle').textContent = t('xmasTitle');
+  if (!xHome) { xHome = { lan: lantern(96), glan: EVE_ON ? lantern(96, true) : null, hat: hat(160) }; $('homeHat').src = xHome.hat.toDataURL(); }
+  $('xmasTitle').textContent = t(EVE_ON ? 'xmasEve' : 'xmasTitle');
+  $('xmasBox').classList.toggle('eve', EVE_ON);
   const ready = giftReady(save, new Date(), GIFT_ANY), b = $('btnGift');
   b.disabled = !ready; b.textContent = ready ? t('xmasGift', { n: XMAS.gift }) : t('xmasGot');
   placeHat();
@@ -185,8 +187,8 @@ function drawXmasHome(now) {
     const gl = g.createRadialGradient(x, y + lh * 0.45, 1, x, y + lh * 0.45, lh * 0.8);
     gl.addColorStop(0, 'rgba(255,170,80,.35)'); gl.addColorStop(1, 'rgba(255,140,60,0)');
     g.fillStyle = gl; g.fillRect(x - lh, y - lh * 0.3, lh * 2, lh * 1.6);
-    const w = lh * xHome.lan.width / xHome.lan.height;
-    g.save(); g.translate(x, y); g.rotate(sw); g.drawImage(xHome.lan, -w / 2, 0, w, lh); g.restore();
+    const L = xHome.glan && i % 2 ? xHome.glan : xHome.lan, w = lh * L.width / L.height;   // 聖誕夜紅金交錯
+    g.save(); g.translate(x, y); g.rotate(sw); g.drawImage(L, -w / 2, 0, w, lh); g.restore();
   }
   // 雪
   g.fillStyle = '#fff';
@@ -496,7 +498,7 @@ $('btnPause').onclick = () => { if (mode === 'run' && !paused) showPause(); };
 async function startRun(level, daily = null) {
   if (trialOn() && trialBlocks(save, level)) { if (mode === 'run') { mode = 'home'; run = null; $('hud').classList.add('hidden'); $('home').classList.remove('hidden'); refreshHome(); } showTrialEnd(); return; }
   closeModal(); $('loading').classList.remove('hidden', 'boot'); $('loadingText').textContent = t('loading');
-  const s = daily ? dailyRun(save, daily, { xmas: XMAS_ON }) : createRun(level, { hero: save.hero, up: save.up, xmas: XMAS_ON });   // 聖誕祭期間路上多三盞福燈
+  const s = daily ? dailyRun(save, daily, { xmas: XMAS_ON, eve: EVE_ON }) : createRun(level, { hero: save.hero, up: save.up, xmas: XMAS_ON, eve: EVE_ON });   // 聖誕祭期間路上多三盞福燈
   const extra = startBonus(save) + adStartBonus;   // 新手禮包永久 +5、看廣告換的這一局 +10
   if (extra) { s.count += extra; s.peak = s.count; }
   adStartBonus = 0;
@@ -624,7 +626,7 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 const FOX_TEST = {
   save, get run() { return run; }, get mode() { return mode; }, view, WEAPONS, snd,
   start: lv => startRun(lv), startDaily: () => startRun(dailyLevel(save), today()), home: showHome, setBot: v => { bot = v; }, setTarget: x => { targetX = x; },
-  commit, heroOf, cloud, ads, iap, grant, IS_APP, MOCK_PAY, TRIAL, XMAS_ON,
+  commit, heroOf, cloud, ads, iap, grant, IS_APP, MOCK_PAY, TRIAL, XMAS_ON, EVE_ON,
   /** 快轉 n 格（不等畫面），自動測試用 */
   ff(n, useBot = true) { for (let i = 0; i < n && run && (run.phase === 'run' || run.phase === 'boss'); i++) { step(run, useBot ? botTarget(run) : targetX); view.onEvents(run, run.events, () => {}); run.events.length = 0; } return run && run.phase; },
 };

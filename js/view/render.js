@@ -49,6 +49,8 @@ export function loadImage(src) {
 }
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
+/** 機緣門上寫的字：一般只有「?」，半掩門（第 17 輪）露出符號「×?」 */
+export const fateText = g => g.half ? gateLabel(g).replace(/[0-9]+/, '') + '?' : '?';
 export function gateLabel(g) {
   if (g.op === 'add') return '+' + g.val;
   if (g.op === 'sub') return '−' + g.val;
@@ -105,11 +107,12 @@ export class View {
   /** 聖誕祭裝飾開關（main.js 依日期或 ?xmas= 設定）；素材第一次開時才畫成離屏圖 */
   setXmas(on) {
     this.xmas = !!on;
-    if (on && !this.xa) this.xa = { lan: lantern(), tree: tree(), gifts: [gift(0), gift(1), gift(2)], hat: hat(), holly: holly(), sman: snowman(160) };
+    if (on && !this.xa) this.xa = { lan: lantern(), glan: lantern(128, true), tree: tree(), gifts: [gift(0), gift(1), gift(2)], hat: hat(), holly: holly(), sman: snowman(160) };
   }
   /** 聖誕素材放進動態圖集（同一張貼圖、可合批）；圖集清掉時會自動重畫 */
   xr(name, flip = 0) {
     const c = name === 'gift0' || name === 'gift1' || name === 'gift2' ? this.xa.gifts[+name[4]] : this.xa[name];
+    if (name === 'gglow') return this.dyn.get('x_gglow', 64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,240,150,.95)'); r.addColorStop(0.5, 'rgba(255,200,70,.45)'); r.addColorStop(1, 'rgba(255,170,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
     if (name === 'glow') return this.dyn.get('x_glow', 64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,170,80,.9)'); r.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
     return this.dyn.get('x_' + name + (flip ? 'f' : ''), c.width, c.height, g => { if (flip) { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(c, 0, 0); });
   }
@@ -258,7 +261,7 @@ export class View {
       else if (e.e === 'lamp') {   // 聖誕福燈破了：金光＋靈玉
         this.fx.push({ k: 'burst', x: e.x, y: 1.9, z: e.z, life: 0.45, t0: 0.45, size: 2.6 });
         for (let i = 0; i < 8; i++) this.puff(e.x + (Math.random() - 0.5) * 1.2, 1.9, e.z, i % 2 ? 'jade' : 'spark', 0.7);
-        this.floats.push({ str: t('lampJade', { n: e.jade }), col: '#ffd24a', x: e.x, y: 3, z: e.z, life: 1.1, big: 1 }); sfx('sfx_coin'); sfx('sfx_bloom');
+        this.floats.push({ str: t(e.gold ? 'glampJade' : 'lampJade', { n: e.jade }), col: e.gold ? '#fff0a0' : '#ffd24a', x: e.x, y: 3, z: e.z, life: e.gold ? 1.5 : 1.1, big: 1 }); sfx('sfx_coin'); sfx('sfx_bloom');
       } else if (e.e === 'awaken') {   // 武器覺醒
         this.floats.push({ str: t('awaken', { w: t('w_' + e.w) }), col: '#ffd24a', x: 0, y: 3.4, z: e.z + 6, life: 1.8, big: 1 });
         this.fx.push({ k: 'ring', x: e.x, y: 0.9, z: e.z, life: 0.6, t0: 0.6, size: 6 }, { k: 'burst', x: e.x, y: 1.2, z: e.z, life: 0.5, t0: 0.5, size: 4 });
@@ -446,12 +449,13 @@ export class View {
       case 11: {   // 聖誕福燈：浮在半空、輕輕晃，後面一圈暖光；頭上是血條與靈玉數
         const e = it.e, k = it.s, bob = Math.sin(this.time * 2.4 + e.z) * 0.12;
         const p = this.proj(e.x, 1.15 + bob, e.z); if (!p) break;
-        this.A(0.75); this.blit(this.dyn.c, this.xr('glow'), p[0], p[1] - k * 1.05, k * 2.6, 1, 0); this.A(1);
-        this.blit(this.dyn.c, this.xr('lan'), p[0], p[1], k * 2, 0, Math.sin(this.time * 1.7 + e.z) * 0.08);
+        const G = e.gold ? 1.25 : 1;   // 聖誕夜金福燈：大一點、金光更亮
+        this.A(e.gold ? 0.6 + 0.3 * Math.sin(this.time * 5 + e.z) : 0.75); this.blit(this.dyn.c, this.xr(e.gold ? 'gglow' : 'glow'), p[0], p[1] - k * 1.05 * G, k * 2.6 * G * (e.gold ? 1.25 : 1), 1, 0); this.A(1);
+        this.blit(this.dyn.c, this.xr(e.gold ? 'glan' : 'lan'), p[0], p[1], k * 2 * G, 0, Math.sin(this.time * 1.7 + e.z) * 0.08);
         if (k < 6) break;
-        this.bar(p[0], p[1], k, 2.15, e.hp / e.hpMax, '#ffd24a');
-        this.spr('jade', p[0] - k * 0.32, p[1] - k * 2.5, k * 0.42, 1);
-        this.text('+' + e.v, p[0] + k * 0.18, p[1] - k * 2.5, k * 0.5, '#ffd24a', 'rgba(40,20,10,.85)');
+        this.bar(p[0], p[1], k, 2.15 * G, e.hp / e.hpMax, '#ffd24a');
+        this.spr('jade', p[0] - k * 0.32, p[1] - k * (2.5 * G), k * 0.42, 1);
+        this.text('+' + e.v, p[0] + k * 0.18, p[1] - k * (2.5 * G), k * 0.5, '#ffd24a', 'rgba(40,20,10,.85)');
         break;
       }
       case 10: { const f = it.e, p = this.proj(f.x, f.y, f.z); if (p) { this.A(Math.min(1, f.life / f.t0 * 2)); if (f.xg) this.blit(this.dyn.c, this.xr(f.spr), p[0], p[1], p[2] * f.size, 1, f.rot); else this.spr(f.spr, p[0], p[1], p[2] * f.size, 1); this.A(1); } break; }
@@ -704,8 +708,9 @@ export class View {
       g.drawImage(this.fateC.s, x + w / 2 - ss / 2, y + h * 0.45 - ss / 2, ss, ss);   // 八卦金環
       this.A(fade);
     }
-    const size = Math.min(k * 1.25, w * 0.75) * (1 + 0.06 * pulse);
-    this.text('?', x + w / 2, y + h * (X ? 0.47 : 0.45), size, '#fff3b0', X ? 'rgba(120,10,25,.95)' : 'rgba(10,60,55,.95)');
+    const str = fateText(gt), bad = gt.half && !isGoodOp(gt.op);
+    const size = Math.min(k * 1.25, w * (str.length > 1 ? 0.5 : 0.75)) * (1 + 0.06 * pulse);
+    this.text(str, x + w / 2, y + h * (X ? 0.47 : 0.45), size, bad ? '#ffd0d6' : '#fff3b0', bad ? 'rgba(130,0,25,.95)' : X ? 'rgba(120,10,25,.95)' : 'rgba(10,60,55,.95)');
   }
 
   boss(s) {
