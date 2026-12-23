@@ -275,7 +275,11 @@ export class View {
       else if (e.e === 'boss') sfx('sfx_boss');
       else if (e.e === 'move') { this.floats.push({ str: t(this.xmas && (e.move === 'orb' || e.move === 'gale') ? (e.move === 'orb' ? 'mv_snow' : 'mv_galex') : 'mv_' + e.move), col: '#ffd28a', x: 0, y: 5.4, z: e.z, life: 1.4, big: 1 }); this.shake = Math.max(this.shake, 0.3); sfx('sfx_boss'); }
       else if (e.e === 'call') {   // 喚妖群：每隻小妖落地處一圈妖光＋煙
-        for (const c of e.pos) { this.fx.push({ k: 'ring', x: c.x, y: 0.5, z: c.z, life: 0.5, t0: 0.5, size: 3 }); for (let i = 0; i < 4; i++) this.puff(c.x, 0.8, c.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.5); }
+        for (const c of e.pos) { this.fx.push({ k: 'ring', x: c.x, y: 0.5, z: c.z, life: 0.5, t0: 0.5, size: 3 }); for (let i = 0; i < 4; i++) this.puff(c.x, 0.8, c.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.5);
+          if (c.elite) { this.fx.push({ k: 'ring', x: c.x, y: 0.5, z: c.z, life: 0.7, t0: 0.7, size: 4.4 }); for (let i = 0; i < 8; i++) this.puff(c.x + (Math.random() - 0.5) * 1.2, 0.8 + Math.random() * 1.4, c.z, 'spark', 0.8); } }
+        if (e.pos.some(c => c.elite)) {   // 精怪領陣（第 19 輪）：招式橫幅改寫成「精怪領陣！」，只一行
+          for (let i = this.floats.length - 1; i >= 0; i--) { const f = this.floats[i]; if (f.str === t('mv_call')) { f.str = t('callElite'); f.col = '#ffd24a'; break; } }
+        }
       }
       else if (e.e === 'galehit') { for (let i = 0; i < 14; i++) this.puff(e.x + (Math.random() - 0.5) * 1.6, 0.4 + Math.random() * 2, e.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.7); }   // 旋風捲過：火星／雪片四散
       else if (e.e === 'orbdie') {   // 妖珠（雪球）射破：碎光＋靈玉

@@ -180,6 +180,16 @@ export const NEWS = [
       ja: ['ステージ 7 から、各ステージ 2 体の異獣が金睛の精怪に（ステージ 15 からは 3 体）：足元に金の八卦の陣、背中に金の光をまとい、体力が高めですが、倒すと霊玉をたっぷり落とします。', 'クリスマス祭の間は陣が紅と金になり、ヒイラギと赤い実で飾られます。', '疾走録に「精怪退治」を追加：金睛の精怪を倒そう。', '聖誕祭は 12/26 まで、金の福灯は 12/24・12/25 に登場。メリークリスマス！'],
     },
   },
+  {
+    id: 19, date: '2026-12-24',
+    title: { 'zh-Hant': '精怪領陣', 'zh-Hans': '精怪领阵', en: 'Elites lead the swarm', ja: '精怪が群れを率いる' },
+    body: {
+      'zh-Hant': ['第 10 關起，首領的「喚妖群」每一排小妖裡會有一隻金睛精怪領頭：金光符陣、血比較厚，射倒一樣拿精怪靈玉，也算進疾行錄「降精」。', '先集中火力打掉精怪，或從空道閃過去都可以。聖誕祭期間精怪小妖也戴著紅帽、踩著冬青符陣。', '平安夜快樂！聖誕祭到 12/26，金福燈 12/24、12/25 還在路上等你。'],
+      'zh-Hans': ['第 10 关起，首领的「唤妖群」每一排小妖里会有一只金睛精怪领头：金光符阵、血比较厚，射倒一样拿精怪灵玉，也算进疾行录「降精」。', '先集中火力打掉精怪，或从空道闪过去都可以。圣诞祭期间精怪小妖也戴着红帽、踩着冬青符阵。', '平安夜快乐！圣诞祭到 12/26，金福灯 12/24、12/25 还在路上等你。'],
+      en: ['From stage 10, every row of a boss\'s Minion Swarm is led by a Golden-eyed Elite: golden seal, tougher hide, and elite jade when you shoot it down. It counts toward the "Elite Hunter" chronicle too.', 'Focus fire on the elite, or slip through the empty lane. During the Yule Fest the elite minions wear Santa hats and stand on holly seals.', 'Happy Christmas Eve! The Yule Fest runs until Dec 26, and the Golden Lanterns are out on Dec 24–25.'],
+      ja: ['ステージ 10 から、ボスの「妖群召喚」の各列に金睛の精怪が 1 体まじって群れを率います：金の陣、高めの体力。撃ち倒せば精怪の霊玉がもらえ、疾走録「精怪退治」にも数えられます。', '精怪に火力を集中するか、空いた道ですり抜けるか。クリスマス祭の間は精怪の小妖もサンタ帽をかぶり、ヒイラギの陣に立ちます。', 'ハッピー・クリスマスイブ！聖誕祭は 12/26 まで、金の福灯は 12/24・12/25 に登場中です。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

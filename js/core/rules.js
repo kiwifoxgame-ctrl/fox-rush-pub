@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 10;
+export const SIM_VER = 11;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -34,7 +34,8 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flow
 // 半掩門（第 17 輪）：第 12 關起的第二道機緣門露出符號（＋／×／−／÷）只藏數字（g.half）；加成照舊、不多抽亂數
 export const FATE = { from: 6, two: 12, add: 1.6 };
 // 金睛精怪（第 18 輪）：第 7 關起每關兩隻（第 15 關起三隻）異獸血較厚、打倒給大量靈玉；用另一條亂數挑，關卡排法與 est 不變
-export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3 };
+export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3, call: 10, callJade: 0.4 };
+// 精怪領陣（第 19 輪）：第 call 關起，首領喚妖群的每一排小妖有一隻是金睛精怪（血 ×hp、打倒給精怪靈玉，強度項 ×callJade），用招式那條亂數挑、不多抽
 export const flowX = (e, d) => 2 * Math.sin(e.ph + d * SPRING.flowW);
 // 首領招式（第 7 輪）：第 4 關起，首領出手時招式和普通落雷交替，一開場（first 秒）就先出招。sweep 連環雷＝三條道照順序落雷（gap 秒一道）；
 // orb 滾地妖珠＝沿著道滾過來（第 10 關起兩顆），射破給靈玉、撞上損失 loss。拖過 rage 秒後只剩全場攻擊。
@@ -365,7 +366,7 @@ function damage(s, e, dmg, isBoss) {
     s.events.push({ e: 'orbdie', x: e.x, z: e.z, jade: j });
   } else if (e.k === 'foe') {
     s.kills++;
-    const j = Math.max(1, Math.round((e.elite ? e.pow * 0.25 * ELITE.jade + 4 + s.level : e.pow * 0.25) * s.jadeMul));
+    const j = Math.max(1, Math.round((e.elite ? e.pow * 0.25 * ELITE.jade * (e.call ? ELITE.callJade : 1) + 4 + s.level : e.pow * 0.25) * s.jadeMul));
     s.jade += j;
     if (e.elite) s.elites = (s.elites || 0) + 1;
     s.events.push({ e: 'kill', x: e.x, z: e.z, jade: j, elite: !!e.elite });
@@ -513,10 +514,14 @@ function stepBoss(s) {
       const sprite = FOES[s.theme][s.level % FOES[s.theme].length];
       for (let row = 0; row < rows; row++) {
         const safe = (safe0 + row) % 3;
+        const lead = s.level >= ELITE.call ? (r * 6 + row) % 2 < 1 ? 0 : 1 : -1;   // 精怪領陣：這排兩隻小妖中第幾隻是精怪
+        let idx = 0;
         for (let l = 0; l < 3; l++) {
           if (l === safe) continue;
-          const e = { k: 'foe', call: true, z: B.z - 1.2 + row * MOVE.callRow, x: laneX(l), hp, hpMax: hp, pow, r: 0.55, sprite, dead: false };
-          s.ents.push(e); pos.push({ x: e.x, z: e.z });
+          const el = idx++ === lead;
+          const e = { k: 'foe', call: true, z: B.z - 1.2 + row * MOVE.callRow, x: laneX(l), hp: el ? hp * ELITE.hp : hp, hpMax: el ? hp * ELITE.hp : hp, pow, r: 0.55, sprite, dead: false };
+          if (el) e.elite = true;
+          s.ents.push(e); pos.push({ x: e.x, z: e.z, elite: el });
         }
       }
       B.next = B.t + wait + 0.4 * rows;

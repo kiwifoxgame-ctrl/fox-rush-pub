@@ -109,6 +109,7 @@ export const DICT = {
   home: ['回主畫面', '回主画面', 'Home', 'ホームへ'],
   springGet: ['靈泉 分身 +{n}', '灵泉 分身 +{n}', 'Spirit Spring +{n}', '霊泉 分身 +{n}'],
   flowGet: ['流泉 分身 +{n}', '流泉 分身 +{n}', 'Drifting Spring +{n}', '流泉 分身 +{n}'],
+  callElite: ['精怪領陣！', '精怪领阵！', 'Elite leads the swarm!', '精怪が群れを率いる！'],
   eliteKill: ['金睛精怪 靈玉 +{n}', '金睛精怪 灵玉 +{n}', 'Elite down! Jade +{n}', '金睛の精怪 霊玉 +{n}'],
   fateWin: ['機緣！{v}', '机缘！{v}', 'Fortune! {v}', '機縁！{v}'],
   fateLose: ['落空 {v}', '落空 {v}', 'No luck {v}', 'はずれ {v}'],
