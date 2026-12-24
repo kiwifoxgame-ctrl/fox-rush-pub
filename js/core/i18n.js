@@ -110,6 +110,7 @@ export const DICT = {
   springGet: ['靈泉 分身 +{n}', '灵泉 分身 +{n}', 'Spirit Spring +{n}', '霊泉 分身 +{n}'],
   flowGet: ['流泉 分身 +{n}', '流泉 分身 +{n}', 'Drifting Spring +{n}', '流泉 分身 +{n}'],
   callElite: ['精怪領陣！', '精怪领阵！', 'Elite leads the swarm!', '精怪が群れを率いる！'],
+  furyTag: ['金睛加持 火力+{p}%・{n} 秒', '金睛加持 火力+{p}%・{n} 秒', 'Golden Eye +{p}% · {n}s', '金睛の加護 火力+{p}%・{n}秒'],
   eliteKill: ['金睛精怪 靈玉 +{n}', '金睛精怪 灵玉 +{n}', 'Elite down! Jade +{n}', '金睛の精怪 霊玉 +{n}'],
   fateWin: ['機緣！{v}', '机缘！{v}', 'Fortune! {v}', '機縁！{v}'],
   fateLose: ['落空 {v}', '落空 {v}', 'No luck {v}', 'はずれ {v}'],

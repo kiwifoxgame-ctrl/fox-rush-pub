@@ -79,3 +79,6 @@ export function eliteAura(xmas = false, W = 128) {
     g.fillStyle = r; g.beginPath(); g.arc(0, 0, W / 2, 0, Math.PI * 2); g.fill();
   });
 }
+
+/** 金睛加持符陣的透明度：最後 1.5 秒閃爍提醒快結束 */
+export const furyAlpha = (left, time) => (left > 1.5 ? 0.95 : 0.35 + 0.6 * Math.abs(Math.sin(time * 9)));

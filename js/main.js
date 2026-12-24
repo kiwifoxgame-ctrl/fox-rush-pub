@@ -1,5 +1,5 @@
 // 主流程：主畫面 ↔ 一局 ↔ 結算，面板（角色／強化／設定／公告）。規則都在 core/rules.js。
-import { createRun, step, settle, botTarget, DT, ROAD, HEROES, heroOf, UPGRADES, upCost, themeOf, WEAPONS, BOSS_DIST, MAX_WLV } from './core/rules.js';
+import { createRun, step, settle, botTarget, DT, ROAD, HEROES, heroOf, UPGRADES, upCost, themeOf, WEAPONS, BOSS_DIST, MAX_WLV, ELITE } from './core/rules.js';
 import { t, setLang, getLang, detectLang, LANGS, LANG_NAMES, pickLang } from './core/i18n.js';
 import { NEWS, latestNewsId, unseenNews } from './core/news.js';
 import { load, persist, buyUpgrade, buyHero, applyResult } from './core/save.js';
@@ -512,10 +512,12 @@ async function startRun(level, daily = null) {
   snd.play('bgm_battle');
   hud();
 }
-let hudKey = '';
+let hudKey = '', hudFu = 0;
 function hud() {
   const k = run.jade + '|' + run.wpn + run.wlv + '|' + getLang();
   if (k !== hudKey) { hudKey = k; $('hudJade').textContent = run.jade; $('hudWpn').textContent = `${t('w_' + run.wpn)} ${run.wlv >= MAX_WLV ? t('awakenTag') : t('lv', { n: run.wlv })}`; }
+  const fu = run.fury > 0 ? Math.ceil(run.fury) : 0;   // 金睛加持剩幾秒
+  if (fu !== hudFu) { hudFu = fu; const c = $('hudFury'); c.classList.toggle('hidden', !fu); if (fu) c.textContent = t('furyTag', { n: fu, p: Math.round((ELITE.fury - 1) * 100) }); }
   $('hudProg').style.width = Math.min(100, run.z / (run.length - 12) * 100).toFixed(1) + '%';
 }
 function banner(msg) { const b = $('banner'); b.textContent = msg; b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }

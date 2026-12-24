@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 11;
+export const SIM_VER = 12;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -34,7 +34,7 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flow
 // 半掩門（第 17 輪）：第 12 關起的第二道機緣門露出符號（＋／×／−／÷）只藏數字（g.half）；加成照舊、不多抽亂數
 export const FATE = { from: 6, two: 12, add: 1.6 };
 // 金睛精怪（第 18 輪）：第 7 關起每關兩隻（第 15 關起三隻）異獸血較厚、打倒給大量靈玉；用另一條亂數挑，關卡排法與 est 不變
-export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3, call: 10, callJade: 0.4 };
+export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3, call: 10, callJade: 0.4, fury: 1.3, furyT: 6 };   // fury：打倒精怪後 furyT 秒火力 ×fury（金睛加持，第 20 輪）
 // 精怪領陣（第 19 輪）：第 call 關起，首領喚妖群的每一排小妖有一隻是金睛精怪（血 ×hp、打倒給精怪靈玉，強度項 ×callJade），用招式那條亂數挑、不多抽
 export const flowX = (e, d) => 2 * Math.sin(e.ph + d * SPRING.flowW);
 // 首領招式（第 7 輪）：第 4 關起，首領出手時招式和普通落雷交替，一開場（first 秒）就先出招。sweep 連環雷＝三條道照順序落雷（gap 秒一道）；
@@ -316,7 +316,7 @@ export function createRun(level, opt = {}) {
     bump: hero.id === 'xuanyue' ? 0.7 : 1,             // 撞上異獸、岩石的損失
     magnet: hero.id === 'zhuling' ? 3 : 0,             // 靈玉拾取範圍
     shield: hero.id === 'feiying' ? 1 : 0, volley: 0,  // 護盾：擋掉下一次損失（門的減除不算）
-    ents: lv.ents, flows: lv.ents.filter(e => e.flow), head: 0, shots: [], jade: 0, kills: 0,
+    ents: lv.ents, flows: lv.ents.filter(e => e.flow), head: 0, shots: [], jade: 0, kills: 0, fury: 0,
     phase: 'run', boss: { ...lv.boss, hpMax: lv.boss.hp, x: 0, z: lv.length, r: 1.5, t: 0, next: level >= MOVE.from ? MOVE.first : 2.2, tele: null, n: 0 },
     events: [],
   };
@@ -370,6 +370,7 @@ function damage(s, e, dmg, isBoss) {
     s.jade += j;
     if (e.elite) s.elites = (s.elites || 0) + 1;
     s.events.push({ e: 'kill', x: e.x, z: e.z, jade: j, elite: !!e.elite });
+    if (e.elite) { s.fury = ELITE.furyT; s.furies = (s.furies || 0) + 1; s.events.push({ e: 'fury', x: e.x, z: e.z }); }   // 金睛加持：再打倒一隻就重新計時
   } else {
     s.count = Math.min(MAX_COUNT, s.count + e.gift);
     s.urns = (s.urns || 0) + 1;
@@ -386,13 +387,14 @@ function fire(s) {
   const W = WEAPONS[s.wpn];
   const n = Math.max(1, Math.min(8, Math.ceil(Math.sqrt(s.count))));
   const aw = awakened(s.wlv);
-  const total = W.dmg * wMul(s.wlv) * (aw ? AWAKEN.dmg : 1) * s.powMul * Math.pow(s.count, 0.85);
+  const fu = s.fury > 0;
+  const total = W.dmg * wMul(s.wlv) * (aw ? AWAKEN.dmg : 1) * (fu ? ELITE.fury : 1) * s.powMul * Math.pow(s.count, 0.85);
   const R = squadR(s.count);
   s.volley++;
   for (let i = 0; i < n; i++) {
     const f = n === 1 ? 0 : i / (n - 1) * 2 - 1;
     const b = { x: s.x + f * R * 0.8, z: s.z + 0.6, vx: f * W.fan * W.spd, spd: W.spd,
-      dmg: total / n, pierce: W.pierce + (aw ? AWAKEN.pierce : 0), aoe: W.aoe, z0: s.z, w: s.wpn, aw, hitIds: null };
+      dmg: total / n, pierce: W.pierce + (aw ? AWAKEN.pierce : 0), aoe: W.aoe, z0: s.z, w: s.wpn, aw, fu, hitIds: null };
     if (W.wave) { b.x0 = b.x; b.ph = (s.volley % 2 ? 0 : Math.PI) + i * 0.9; }
     s.shots.push(b);
   }
@@ -460,7 +462,7 @@ function stepBoss(s) {
   B.t += DT;
   B.x = 1.5 * Math.sin(B.t * 0.9);
   for (const e of s.ents) {
-    if ((e.k === 'orb' || e.k === 'gale' || e.call) && !e.dead) e.z -= MOVE.orbSpd * DT;   // 妖珠、旋風與喚出的小妖同速，ents 才維持照 z 排序
+    if (e.k === 'orb' || e.k === 'gale' || e.call) e.z -= MOVE.orbSpd * DT;   // 妖珠、旋風與喚出的小妖同速，ents 才維持照 z 排序；倒下的也照走（停在原地會擋住後面那隻的命中與碰撞判定，第 20 輪修正）
     if (e.k === 'gale' && !e.dead) {   // 旋風：離隊伍 galeAt 起，在 galeSlide 距離內從起點道滑到目標道
       const f = Math.max(0, Math.min(1, (MOVE.galeAt - (e.z - s.z)) / MOVE.galeSlide));
       e.x = e.x0 + (e.tx - e.x0) * (f * f * (3 - 2 * f));
@@ -615,6 +617,7 @@ export function step(s, targetX) {
   while (s.head < s.ents.length && s.ents[s.head].z < s.z - 3) s.head++;
   if (s.phase === 'lose') return s;
 
+  if (s.fury > 0) s.fury = Math.max(0, s.fury - DT);
   s.cd -= DT;
   if (s.cd <= 0) { fire(s); s.cd += WEAPONS[s.wpn].cd; }
   stepShots(s);

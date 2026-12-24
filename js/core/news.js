@@ -190,6 +190,16 @@ export const NEWS = [
       ja: ['ステージ 10 から、ボスの「妖群召喚」の各列に金睛の精怪が 1 体まじって群れを率います：金の陣、高めの体力。撃ち倒せば精怪の霊玉がもらえ、疾走録「精怪退治」にも数えられます。', '精怪に火力を集中するか、空いた道ですり抜けるか。クリスマス祭の間は精怪の小妖もサンタ帽をかぶり、ヒイラギの陣に立ちます。', 'ハッピー・クリスマスイブ！聖誕祭は 12/26 まで、金の福灯は 12/24・12/25 に登場中です。'],
     },
   },
+  {
+    id: 20, date: '2026-12-24',
+    title: { 'zh-Hant': '金睛加持', 'zh-Hans': '金睛加持', en: 'Golden Eye blessing', ja: '金睛の加護' },
+    body: {
+      'zh-Hant': ['打倒金睛精怪會得到「金睛加持」：6 秒內火力 +30%，隊伍腳下亮起符陣、子彈帶金光，畫面右下角會倒數。加持期間再打倒一隻就重新計時。', '首領喚來的精怪小妖也算——先打掉領陣的精怪，再趁加持猛攻首領。聖誕祭期間腳下是朱紅冬青符陣。', '修正：首領的小妖或妖珠被打倒一隻後，排在後面的那隻有時打不到、也撞不到。'],
+      'zh-Hans': ['打倒金睛精怪会得到「金睛加持」：6 秒内火力 +30%，队伍脚下亮起符阵、子弹带金光，画面右下角会倒数。加持期间再打倒一只就重新计时。', '首领唤来的精怪小妖也算——先打掉领阵的精怪，再趁加持猛攻首领。圣诞祭期间脚下是朱红冬青符阵。', '修正：首领的小妖或妖珠被打倒一只后，排在后面的那只有时打不到、也撞不到。'],
+      en: ['Defeating a Golden-eyed Elite now grants the Golden Eye blessing: +30% firepower for 6 seconds. A seal glows under your pack, your shots turn golden, and a timer counts down at the bottom right. Defeat another elite to reset the timer.', 'Elite minions summoned by bosses count too — take out the leader first, then use the blessing to burn the boss down. During the Yule Fest the seal is the red holly one.', 'Fixed: after one boss minion or demon orb was shot down, the one behind it sometimes could not be hit and passed through your pack.'],
+      ja: ['金睛の精怪を倒すと「金睛の加護」を獲得：6 秒間、火力 +30%。足元に陣が光り、弾が金色に輝き、画面右下で残り時間をカウントします。加護中にもう 1 体倒すと時間がリセットされます。', 'ボスが呼び出す精怪の小妖も対象です。先に群れを率いる精怪を倒し、加護のあるうちにボスへ集中攻撃しましょう。クリスマス祭の間はヒイラギの赤い陣になります。', '修正：ボスの小妖や妖珠を 1 体倒すと、その後ろの 1 体に弾が当たらず、ぶつかりもしないことがある問題。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

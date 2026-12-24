@@ -2,7 +2,7 @@
 // 效能（手機 60fps）：地面畫在低解析度緩衝、文字／分身變體／雲／門板進動態圖集、同色路面合併成一次 fill、
 // 影子與疊加發光各自集中一趟、狀態只在改變時才送、每格不配置閉包（物件池）。量測：node tools/perf.mjs
 import { ROAD, squadR, heroOf, isGoodOp, laneOf, flowX, ELITE } from '../core/rules.js';
-import { eliteRing, eliteAura } from './elite.js';
+import { eliteRing, eliteAura, furyAlpha } from './elite.js';
 import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
 import { lantern, tree, gift, hat, holly, snowman, hatPlace } from './xmas.js';
@@ -255,7 +255,7 @@ export class View {
         this.fx.push({ k: 'burst', x: e.x, y: 0.8, z: e.z, life: 0.3, t0: 0.3, size: e.elite ? 3.2 : 2 }); sfx('sfx_kill');
         if (e.elite) {   // 金睛精怪：金火花＋靈玉飄字
           for (let i = 0; i < 10; i++) this.puff(e.x + (Math.random() - 0.5) * 1.2, 1 + Math.random() * 1.5, e.z, i % 3 ? 'spark' : (this.xmas ? 'fx_snow' : 'spark'), 0.8);
-          this.floats.push({ str: t('eliteKill', { n: e.jade }), col: '#ffd24a', x: e.x, y: 2.8, z: e.z, life: 1.2 }); sfx('sfx_coin');
+          this.floats.push({ str: t('eliteKill', { n: e.jade }), col: '#ffd24a', x: e.x, y: this.floats.reduce((y, f) => (f.ek && f.life > 0.3 ? Math.max(y, f.y + 1.1) : y), 2.8), z: e.z, life: 1.2, ek: 1 });   // 同時打倒兩隻：飄字往上錯開，不疊字 sfx('sfx_coin');
         }
       }
       else if (e.e === 'boom') this.fx.push({ k: 'ring', x: e.x, y: 0.2, z: e.z, life: 0.35, t0: 0.35, size: 3.4 });
@@ -274,6 +274,9 @@ export class View {
         this.fx.push({ k: 'ring', x: e.x, y: 0.9, z: e.z, life: 0.6, t0: 0.6, size: 6 }, { k: 'burst', x: e.x, y: 1.2, z: e.z, life: 0.5, t0: 0.5, size: 4 });
         for (let i = 0; i < 14; i++) this.puff(e.x + (Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 2, e.z, 'spark', 0.8);
         sfx('sfx_clear');
+      }
+      else if (e.e === 'fury') {   // 金睛加持（第 20 輪）：隊伍腳下亮起符陣（加成寫在 HUD 提示籤，不另外飄字）
+        this.fx.push({ k: 'ring', x: s.x, y: 0.3, z: s.z + 0.6, life: 0.6, t0: 0.6, size: 4.2 });
       }
       else if (e.e === 'shield') {
         this.floats.push({ str: t('shield'), col: '#9fe8ff', x: s.x, y: 3.2, z: s.z, life: 1.1, big: 1 });
@@ -374,6 +377,7 @@ export class View {
       }
       this.A(1);
     }
+    this.furyRing(s);
     const ord = this.order; ord.length = this.nItems;
     for (let i = 0; i < this.nItems; i++) ord[i] = this.pool[i];
     ord.sort(byFar);
@@ -806,6 +810,15 @@ export class View {
       }
     }
   }
+  /** 金睛加持：隊伍腳下的符陣（沿用精怪符陣，最後 1.5 秒閃爍） */
+  furyRing(s) {
+    if (!(s.fury > 0) || s.phase === 'lose') return;
+    const p = this.proj(s.x, 0, s.z + 0.5); if (!p) return;
+    if (!this.eliteC) this.eliteC = [eliteRing(false), eliteRing(true), eliteAura(false), eliteAura(true)];
+    const x = this.xmas ? 1 : 0, C = this.eliteC, fr = this.dyn.get('ering' + x, C[x].width, C[x].height, g => g.drawImage(C[x], 0, 0));
+    const rw = p[2] * (3.4 + squadR(s.count) * 1.6) * (1 + Math.sin(this.time * 5) * 0.04);
+    this.A(furyAlpha(s.fury, this.time)); this.blit(this.dyn.c, fr, p[0], p[1], rw / 2.6, 1, 0); this.A(1);
+  }
   countPill(s) {
     if (s.phase === 'lose') return;
     const g = this.g, p = this.proj(s.x, 1.95, s.z - 0.5); if (!p) return;
@@ -825,8 +838,8 @@ export class View {
   /** 子彈；實心的（箭、劍、地震、落英）在深度排序裡畫，其他在疊加發光那趟 */
   shot(b) {
     const p = this.proj(b.x, 0.9, b.z); if (!p) return;
-    const h = p[2] * (b.w === 'thunder' ? 1.5 : SHOT_ROT[b.w] ? 0.34 : b.w === 'quake' ? 1.1 : b.w === 'petal' ? 0.5 : 0.75) * (b.aw ? 1.3 : 1);   // 覺醒：子彈大三成、底下一圈金光
-    if (b.aw) { const gh = p[2] * (b.w === 'quake' ? 1.4 : 0.9), a = this.ca; this.A(a * 0.7); this.blit(this.dyn.c, this.dyn.get('aglow', 64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,236,150,.85)'); r.addColorStop(0.45, 'rgba(255,190,60,.35)'); r.addColorStop(1, 'rgba(255,160,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }), p[0], p[1], gh, 1, 0); this.A(a); }
+    const h = p[2] * (b.w === 'thunder' ? 1.5 : SHOT_ROT[b.w] ? 0.34 : b.w === 'quake' ? 1.1 : b.w === 'petal' ? 0.5 : 0.75) * (b.aw ? 1.3 : 1);   // 覺醒：子彈大三成、底下一圈金光（金睛加持的子彈也有金光）
+    if (b.aw || b.fu) { const gh = p[2] * (b.w === 'quake' ? 1.4 : 0.9), a = this.ca; this.A(a * 0.7); this.blit(this.dyn.c, this.dyn.get('aglow', 64, 64, g => { const r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, 'rgba(255,236,150,.85)'); r.addColorStop(0.45, 'rgba(255,190,60,.35)'); r.addColorStop(1, 'rgba(255,160,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }), p[0], p[1], gh, 1, 0); this.A(a); }
     if (b.w === 'quake') {
       for (let j = -1; j <= 1; j++) { const q = this.proj(b.x + j * 0.8, 0, b.z + Math.abs(j) * 0.24); if (q) this.spr('rock', q[0], q[1], q[2] * (j ? 0.7 : 1)); }
     } else this.spr(SHOT_SPR[b.w], p[0], p[1], h, 1, SHOT_ROT[b.w] ? -Math.PI / 2 + Math.atan2(b.vx, b.spd) : b.w === 'petal' ? this.time * 9 + b.x0 : 0);
@@ -851,7 +864,8 @@ export class View {
       f.life -= dt; f.y += dt * 1.6;
       const p = this.proj(f.x, f.y, f.z); if (!p) return false;
       this.A(Math.max(0, Math.min(1, f.life * 3)));
-      this.text(f.str, Math.max(this.W * 0.2, Math.min(this.W * 0.8, p[0])), p[1], this.ui * (f.big ? 30 : 26) * this.dpr, f.col);
+      const fs = this.ui * (f.big ? 30 : 26) * this.dpr;
+      this.text(f.str, floatX(p[0], f.str, fs, this.W), p[1], fs, f.col);
       return f.life > 0;
     });
     this.A(1);
@@ -861,3 +875,10 @@ const byFar = (a, b) => b.z - a.z;
 export { laneOf };
 // WebGL 版（render_gl.js）共用的設定
 export { PAL, AMB, XSNOW, GATE_COL, SHOT_SPR, SHOT_ROT, SHOT_SFX, FONT, MAX_SHOWN, CAM_H, D0, FAR, hash };
+
+/** 飄字中心點夾在畫面內：照字數估半寬（全形約一字寬、半形約 0.55），至少離邊 20% 畫面寬 */
+export function floatX(x, str, size, W) {
+  let w = 0; for (const ch of str) w += ch.charCodeAt(0) > 0x2e7f ? 1 : 0.55;
+  const m = Math.min(W / 2, Math.max(W * 0.2, w * size / 2 + size * 0.3));
+  return Math.max(m, Math.min(W - m, x));
+}
