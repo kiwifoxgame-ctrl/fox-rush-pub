@@ -253,6 +253,8 @@ export const DICT = {
   fd_flows: ['接住 {n} 汪流動的流泉', '接住 {n} 汪流动的流泉', 'Catch {n} drifting spirit springs', '流れる霊泉を {n} 回つかまえる'],
   fn_fates: ['機緣', '机缘', 'Fortune Seeker', '機縁'],
   fd_fates: ['在機緣門拿到 {n} 次好結果', '在机缘门拿到 {n} 次好结果', 'Win {n} times at Fortune Gates', '機縁の門で {n} 回当たりを引く'],
+  fn_furies: ['金睛之威', '金睛之威', 'Golden Fury', '金睛の威'],
+  fd_furies: ['發動 {n} 次金睛加持', '发动 {n} 次金睛加持', 'Trigger Golden Eye {n} times', '金睛の加護を {n} 回発動'],
   fn_elites: ['降精', '降精', 'Elite Hunter', '精怪退治'],
   fd_elites: ['打倒 {n} 隻金睛精怪', '打倒 {n} 只金睛精怪', 'Defeat {n} golden-eyed elites', '金睛の精怪を {n} 体倒す'],
   fn_trials: ['日日精進', '日日精进', 'Daily Devotion', '日々精進'],

@@ -200,6 +200,32 @@ export const NEWS = [
       ja: ['金睛の精怪を倒すと「金睛の加護」を獲得：6 秒間、火力 +30%。足元に陣が光り、弾が金色に輝き、画面右下で残り時間をカウントします。加護中にもう 1 体倒すと時間がリセットされます。', 'ボスが呼び出す精怪の小妖も対象です。先に群れを率いる精怪を倒し、加護のあるうちにボスへ集中攻撃しましょう。クリスマス祭の間はヒイラギの赤い陣になります。', '修正：ボスの小妖や妖珠を 1 体倒すと、その後ろの 1 体に弾が当たらず、ぶつかりもしないことがある問題。'],
     },
   },
+  {
+    id: 21, date: '2026-12-24',
+    title: { 'zh-Hant': '測試回饋修正', 'zh-Hans': '测试反馈修正', en: 'Tester feedback fixes', ja: 'テスター報告の修正' },
+    body: {
+      'zh-Hant': ['武器門如果和手上的武器相同，現在改成「武器 +1」（門上也這樣寫），不再白走一趟。',
+        '同一個瀏覽器開兩個分頁時，舊分頁不會再用舊進度蓋掉新進度：另一個分頁存檔後，這邊會馬上換成最新的靈玉、關卡與角色。',
+        '打贏或全滅後、結算出現前按 Esc，不會再把結算視窗關掉。電腦上主畫面的面板（強化、角色、疾行錄、圖卷、設定……）可以按 Esc 關閉。',
+        '遊戲開著跨過午夜時，雪夜聖誕祭與聖誕夜金福燈會照當下日期自動開關，不用重新整理。',
+        '疾行錄新增「金睛之威」：累積發動金睛加持可領靈玉。'],
+      'zh-Hans': ['武器门如果和手上的武器相同，现在改成「武器 +1」（门上也这样写），不再白走一趟。',
+        '同一个浏览器开两个标签页时，旧标签页不会再用旧进度盖掉新进度：另一个标签页存档后，这边会马上换成最新的灵玉、关卡与角色。',
+        '打赢或全灭后、结算出现前按 Esc，不会再把结算窗口关掉。电脑上主画面的面板（强化、角色、疾行录、图卷、设置……）可以按 Esc 关闭。',
+        '游戏开着跨过午夜时，雪夜圣诞祭与圣诞夜金福灯会照当下日期自动开关，不用刷新。',
+        '疾行录新增「金睛之威」：累计发动金睛加持可领灵玉。'],
+      en: ['A weapon gate showing the weapon you already hold now gives Weapon +1 (and says so on the gate) instead of doing nothing.',
+        'With the game open in two tabs of the same browser, an older tab no longer overwrites newer progress: when another tab saves, this one switches to the latest jade, stage and heroes right away.',
+        'Pressing Esc after a win or wipe-out, just before the results appear, no longer closes the results panel. On PC, home-screen panels (Upgrades, Heroes, Chronicle, Tales, Settings…) can be closed with Esc.',
+        'If the game stays open past midnight, the Snowy Yule Fest and the Yule Eve Golden Lantern now turn on or off by the current date without a reload.',
+        'New Chronicle milestone "Golden Fury": trigger the Golden Eye blessing to claim jade.'],
+      ja: ['手持ちと同じ武器の武器門は「武器 +1」になりました（門にもそう表示されます）。何も起きないことはもうありません。',
+        '同じブラウザーで 2 つのタブを開いているとき、古いタブが新しい進行状況を上書きしなくなりました。別のタブで保存されると、こちらもすぐ最新の霊玉・ステージ・キャラに切り替わります。',
+        '勝利または全滅のあと、リザルトが出る前に Esc を押しても、リザルト画面が閉じなくなりました。PC ではホーム画面のパネル（強化、キャラ、疾走録、絵巻、設定など）を Esc で閉じられます。',
+        'ゲームを開いたまま日付が変わっても、雪夜の聖誕祭と聖夜の金福灯が現在の日付に合わせて自動で切り替わります（再読み込み不要）。',
+        '疾走録に「金睛の威」を追加：金睛の加護を発動して霊玉を受け取れます。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

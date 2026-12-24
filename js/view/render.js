@@ -706,7 +706,8 @@ export class View {
       } else if (gt.op === 'wpn') {
         const rot = SHOT_ROT[gt.val], f = ATLAS[SHOT_SPR[gt.val]];
         this.spr(SHOT_SPR[gt.val], cx, y + h * 0.34, rot ? k * 0.9 * f[3] / f[2] * 1.6 : k * 0.9, 1, rot ? -Math.PI / 2 : 0);
-        this.text(label, cx, y + h * 0.74, Math.min(k * 0.55, w * 1.6 / Math.max(2, label.length)), '#fff', 'rgba(120,60,0,.9)');
+        const wl = gt.val === s.wpn ? t('g_lvl', { n: 1 }) : label;   // 和手上同一把：寫「武器 +1」（反饋 #104）
+        this.text(wl, cx, y + h * 0.74, Math.min(k * 0.55, w * 1.6 / Math.max(2, wl.length)), '#fff', 'rgba(120,60,0,.9)');
       } else this.text(label, cx, y + h * 0.5, size, '#fff', kind === 'bad' ? 'rgba(130,0,25,.9)' : kind === 'gold' ? 'rgba(120,60,0,.9)' : 'rgba(0,50,130,.9)');
     }
     this.A(1);

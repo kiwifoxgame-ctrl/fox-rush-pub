@@ -2,7 +2,7 @@
 import { createRun, step, settle, botTarget, DT, ROAD, HEROES, heroOf, UPGRADES, upCost, themeOf, WEAPONS, BOSS_DIST, MAX_WLV, ELITE } from './core/rules.js';
 import { t, setLang, getLang, detectLang, LANGS, LANG_NAMES, pickLang } from './core/i18n.js';
 import { NEWS, latestNewsId, unseenNews } from './core/news.js';
-import { load, persist, buyUpgrade, buyHero, applyResult } from './core/save.js';
+import { load, persist, buyUpgrade, buyHero, applyResult, SAVE_KEY } from './core/save.js';
 import { FB_KINDS, FB_MAX, FB_COOLDOWN, platformTag, sendFeedback } from './core/feedback.js';
 import { createCloud, check, KNOWN_ERRORS } from './core/account.js';
 import { IS_APP, DEV, MOCK_PAY, TRIAL, PLAY_URL, SLOT, BRAND } from './core/platform.js';
@@ -34,14 +34,39 @@ const USE_GL = glSupported() && !/[?&]gl=0\b/.test(location.search);
 let view = USE_GL ? new ViewGL($('cv')) : new View2D($('cv'));
 // 聖誕祭：本地時間 12/20–12/26 自動開；?xmas=1／?xmas=0 測試用強制開關
 const XMAS_TEST = DEV ? Q.get('xmas') : null;   // ?xmas=1／0 只在本機開發有效（公開網頁照日期）
-const XMAS_ON = xmasOn(new Date(), XMAS_TEST);
-const EVE_ON = XMAS_ON && eveOn(new Date(), XMAS_TEST);   // 聖誕夜 12/24–25：金福燈（第 17 輪）
+// 反饋 #112：頁面開著跨過午夜也要照當下日期開關（回主畫面、開一局、主畫面每分鐘各檢查一次），所以是 let
+let fakeNow = null;                              // 本機測試：__fox.setNow('2026-12-24T00:00:05') 假裝現在幾點
+const nowDate = () => (fakeNow ? new Date(fakeNow) : new Date());
+let XMAS_ON = xmasOn(nowDate(), XMAS_TEST);
+let EVE_ON = XMAS_ON && eveOn(nowDate(), XMAS_TEST);   // 聖誕夜 12/24–25：金福燈（第 17 輪）
 const GIFT_ANY = XMAS_TEST === '1' || XMAS_TEST === 'eve';
 view.setXmas(XMAS_ON);
+/** 照現在的日期重算活動開關；有變回傳 true（一局打到一半不換，下一局才換） */
+function syncEvent() {
+  const x = xmasOn(nowDate(), XMAS_TEST), e = x && eveOn(nowDate(), XMAS_TEST);
+  if (x === XMAS_ON && e === EVE_ON) return false;
+  XMAS_ON = x; EVE_ON = e; xHome = null;
+  view.setXmas(x); if (view !== mainView) mainView.setXmas(x);
+  return true;
+}
 const cloud = createCloud({ store, base: window.FR_API || '', lang: getLang, slot: SLOT });
 /** 試玩上限是否生效：白名單帳號（伺服器 TRIAL_FULL）不受限 */
 const trialOn = () => TRIAL && !cloud.full;
 const commit = () => { save.at = Date.now(); persist(store, save); cloud.touch(); };
+/** 反饋 #77：同一個瀏覽器開兩個分頁，別的分頁存了比較新的進度就讀進來，免得這個分頁之後用舊進度蓋掉 */
+function adoptNewer() {
+  const d = load(store);
+  if (d.at <= save.at) return;
+  Object.assign(save, d);
+  setLang(save.lang); snd.setMusicVol(TEST ? 0 : save.musicVol); snd.setSoundVol(TEST ? 0 : save.soundVol);
+  if (mode !== 'home') return;
+  refreshHome();
+  // 開著的面板照新存檔重畫（靈玉、已買的東西）；輸入中的帳號／意見面板不動
+  const p = $('panel'), has = q => modalOpen() && p.querySelector(q);
+  if (has('[data-act="up"], .srow .chip.jade')) showUpgrades(); else if (has('[data-act="hero"], [data-act="buyhero"]')) showHeroes(); else if (has('.card.feat')) showFeats();
+}
+addEventListener('storage', e => { if (e.key === SAVE_KEY || e.key === null) adoptNewer(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { adoptNewer(); if (mode === 'home' && syncEvent()) refreshHome(); } });
 // 雲端同步改到本機存檔：重新讀進來（每台裝置自己的語言與音量設定不動）
 cloud.onChange = () => { Object.assign(save, load(store)); if (mode === 'home') { refreshHome(); if (acctView) showAccount(); } };
 
@@ -65,7 +90,7 @@ const keys = {};
 
 // ---------- 主畫面 ----------
 function showHome() {
-  mode = 'home'; run = null;
+  mode = 'home'; run = null; syncEvent();
   $('hud').classList.add('hidden'); $('home').classList.remove('hidden'); closeModal();
   snd.play('bgm_title');
   refreshHome();
@@ -156,7 +181,7 @@ function refreshXmas() {
   if (!xHome) { xHome = { lan: lantern(96), glan: EVE_ON ? lantern(96, true) : null, hat: hat(160) }; $('homeHat').src = xHome.hat.toDataURL(); }
   $('xmasTitle').textContent = t(EVE_ON ? 'xmasEve' : 'xmasTitle');
   $('xmasBox').classList.toggle('eve', EVE_ON);
-  const ready = giftReady(save, new Date(), GIFT_ANY), b = $('btnGift');
+  const ready = giftReady(save, nowDate(), GIFT_ANY), b = $('btnGift');
   b.disabled = !ready; b.textContent = ready ? t('xmasGift', { n: XMAS.gift }) : t('xmasGot');
   placeHat();
 }
@@ -200,13 +225,13 @@ function drawXmasHome(now) {
   g.globalAlpha = 1;
 }
 $('btnGift').onclick = () => {
-  const n = claimGift(save, new Date(), GIFT_ANY); if (!n) return;
+  const n = claimGift(save, nowDate(), GIFT_ANY); if (!n) return;
   commit(); snd.sfx('sfx_coin'); toast(t('xmasThanks', { n })); refreshHome();
 };
 
 // ---------- 面板 ----------
-function openModal(html) { $('panel').innerHTML = html; $('panel').classList.toggle('xres', html.includes('class="xlan')); $('modal').classList.remove('hidden'); $('panel').scrollTop = 0; }
-function closeModal() { $('modal').classList.add('hidden'); $('panel').innerHTML = ''; shopOpen = false; }
+function openModal(html) { pauseOpen = false; $('panel').innerHTML = html; $('panel').classList.toggle('xres', html.includes('class="xlan')); $('modal').classList.remove('hidden'); $('panel').scrollTop = 0; }
+function closeModal() { $('modal').classList.add('hidden'); $('panel').innerHTML = ''; shopOpen = false; pauseOpen = false; }
 const modalOpen = () => !$('modal').classList.contains('hidden');
 let toastT = 0;
 function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 1400); }
@@ -402,9 +427,13 @@ async function acctGo() {
   acctBusy = false;
   if (acctView && modalOpen()) showAccount();
 }
+const playing = () => mode === 'run' && run && (run.phase === 'run' || run.phase === 'boss');
+let pauseOpen = false;   // 反饋 #78：Esc 只收暫停視窗，不會把結算視窗關掉
 function showPause() {
+  if (!playing()) return;   // 勝負已定、等結算的那一秒不能暫停
   paused = true;
   openModal(`<h2>${t('pause')}</h2><div class="foot" style="flex-direction:column"><button class="btn" data-act="resume">${t('resume')}</button><button class="btn alt" data-act="quit">${t('quit')}</button></div>`);
+  pauseOpen = true;
 }
 /** 聖誕祭的結算面板：朱紅金框、兩角吊福字燈籠、橫幅（只動畫面） */
 let xLanUrl = '';
@@ -414,7 +443,7 @@ function xmasResDeco() {
   return `<img class="xlan l" src="${xLanUrl}" alt=""><img class="xlan r" src="${xLanUrl}" alt=""><div class="xribbon">${t('xmasTitle')}</div>`;
 }
 function showResult(res) {
-  const lv = run.level;
+  const lv = run.level; paused = false;
   lastRes = res;
   const dbl = ads.available && res.jade > 0 && !res.doubled
     ? `<div class="foot"><button class="btn small" data-act="adDouble">${noAds(save) ? t('adDouble').replace('📺', '🎁') : t('adDouble')}</button></div>` : '';
@@ -492,10 +521,11 @@ $('btnAdStart').onclick = () => { snd.sfx('sfx_click'); ads.rewarded().then(ok =
 $('adLoadingCancel').onclick = () => ads.cancelLoading();
 $('lvPrev').onclick = () => { selLevel--; refreshHome(); };
 $('lvNext').onclick = () => { selLevel++; refreshHome(); };
-$('btnPause').onclick = () => { if (mode === 'run' && !paused) showPause(); };
+$('btnPause').onclick = () => { if (mode === 'run' && !paused && !modalOpen()) showPause(); };
 
 // ---------- 一局 ----------
 async function startRun(level, daily = null) {
+  syncEvent();
   if (trialOn() && trialBlocks(save, level)) { if (mode === 'run') { mode = 'home'; run = null; $('hud').classList.add('hidden'); $('home').classList.remove('hidden'); refreshHome(); } showTrialEnd(); return; }
   closeModal(); $('loading').classList.remove('hidden', 'boot'); $('loadingText').textContent = t('loading');
   const s = daily ? dailyRun(save, daily, { xmas: XMAS_ON, eve: EVE_ON }) : createRun(level, { hero: save.hero, up: save.up, xmas: XMAS_ON, eve: EVE_ON });   // 聖誕祭期間路上多三盞福燈
@@ -569,9 +599,11 @@ async function setFpsMode(i) {
   fpsN = 0; fpsT = 0; fpsWorst = 0; fpsEl.textContent = `[${fpsMode}] ${name} …`;
 }
 if (fpsEl) fpsEl.onclick = () => setFpsMode(fpsMode + 1);
+let evT = 0;
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
+  if (mode === 'home' && now - evT > 60000) { evT = now; if (syncEvent()) refreshHome(); }
   if (mode === 'home' && XMAS_ON && xHome && !document.hidden) drawXmasHome(now);
   if (mode !== 'run' || !run) return;
   if (!paused && !TEST && !fpsEl && dt < 0.5) perf(dt);   // 很卡（每格 100ms 以上）也要能降畫質；診斷模式不自動降
@@ -614,21 +646,28 @@ cv.addEventListener('pointermove', e => { if (drag && run) targetX = Math.max(-R
 addEventListener('pointerup', () => { drag = null; });
 addEventListener('pointerdown', () => snd.unlock(), { once: true });
 addEventListener('keydown', e => {
-  if (e.target instanceof HTMLInputElement) { if (e.key === 'Enter' && acctView) acctGo(); return; }
+  if (e.key === 'Escape' && mode === 'home' && modalOpen()) { escPanel(); return; }
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) { if (e.key === 'Enter' && acctView && e.target instanceof HTMLInputElement) acctGo(); return; }
   keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
-  if (e.key === 'Escape' || e.key === 'p') { if (mode === 'run' && !paused && !modalOpen()) showPause(); else if (paused) { paused = false; closeModal(); } }
+  if (e.key === 'Escape' || e.key === 'p') { if (mode === 'run' && !paused && !modalOpen()) showPause(); else if (paused && pauseOpen) { paused = false; closeModal(); } }
 });
+/** 反饋 #85：主畫面的面板按 Esc 等於按面板上「關閉／返回／確定」那顆（公告照樣記成看過；送出中的按鈕是 disabled，不會動） */
+function escPanel() {
+  const b = $('panel').querySelector('.foot [data-act="close"], .foot [data-act="fbCancel"], .foot [data-act="tales"], .foot [data-act="newsok"], .foot [data-act="home"]');
+  if (b) b.click();
+}
 addEventListener('keyup', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
 addEventListener('resize', () => { view.resize(); placeHat(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false;   // 反饋 #49：切走視窗收不到 keyup，按鍵狀態清掉
-  if (mode === 'run' && !paused && !TEST && run && (run.phase === 'run' || run.phase === 'boss')) showPause(); });
+  if (!paused && !TEST && playing()) showPause(); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---------- 測試接口（只在本機開發；公開網頁版只留線上檢查要用的唯讀狀態與機器人快轉，不碰存檔、商店、雲端） ----------
 const FOX_TEST = {
   save, get run() { return run; }, get mode() { return mode; }, view, WEAPONS, snd,
   start: lv => startRun(lv), startDaily: () => startRun(dailyLevel(save), today()), home: showHome, setBot: v => { bot = v; }, setTarget: x => { targetX = x; },
-  commit, heroOf, cloud, ads, iap, grant, IS_APP, MOCK_PAY, TRIAL, XMAS_ON, EVE_ON,
+  commit, heroOf, cloud, ads, iap, grant, IS_APP, MOCK_PAY, TRIAL, get XMAS_ON() { return XMAS_ON; }, get EVE_ON() { return EVE_ON; },
+  setNow: v => { fakeNow = v || null; }, syncEvent, adoptNewer,
   /** 快轉 n 格（不等畫面），自動測試用 */
   ff(n, useBot = true) { for (let i = 0; i < n && run && (run.phase === 'run' || run.phase === 'boss'); i++) { step(run, useBot ? botTarget(run) : targetX); view.onEvents(run, run.events, () => {}); run.events.length = 0; } return run && run.phase; },
 };

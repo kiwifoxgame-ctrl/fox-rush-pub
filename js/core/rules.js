@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 12;
+export const SIM_VER = 13;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -125,11 +125,11 @@ export function applyOp(count, op, val) {
 export const repelLoss = count => Math.max(1, Math.floor(count * 0.3));
 export const isGoodOp = op => op === 'add' || op === 'mul' || op === 'wpn' || op === 'lvl';
 
-/** 走進這道門之後的結果（不改 state），測試與機器人共用 */
-export function gateResult(count, wlv, g) {
+/** 走進這道門之後的結果（不改 state），測試與機器人共用。wpn = 手上的武器：武器門和手上同一把時改成武器 +1（反饋 #104，原本白走） */
+export function gateResult(count, wlv, g, wpn) {
   if (g.need && count < g.need) return { count: count - repelLoss(count), wlv, repel: true };
   if (g.op === 'lvl') return { count, wlv: Math.min(MAX_WLV, wlv + g.val) };
-  if (g.op === 'wpn') return { count, wlv };
+  if (g.op === 'wpn') return g.val === wpn ? { count, wlv: Math.min(MAX_WLV, wlv + 1), same: true } : { count, wlv };
   return { count: applyOp(count, g.op, g.val), wlv };
 }
 
@@ -564,7 +564,7 @@ export function step(s, targetX) {
         e.used = true;
         const g = e.gates.find(g => s.x >= g.x0 && s.x <= g.x1) || e.gates[0];
         g.taken = true;
-        const res = gateResult(s.count, s.wlv, g);
+        const res = gateResult(s.count, s.wlv, g, s.wpn);
         const before = s.count;
         if (res.repel) lose(s, before - res.count, 'repel');
         else {
@@ -575,7 +575,7 @@ export function step(s, targetX) {
         }
         const good = !res.repel && res.count >= before;
         if (g.hide && good) s.fates = (s.fates || 0) + 1;   // 疾行錄「機緣」
-        s.events.push({ e: 'gate', op: g.op, val: g.val, repel: !!res.repel, good, hide: !!g.hide, x: (g.x0 + g.x1) / 2, z: e.z });
+        s.events.push({ e: 'gate', op: g.op, val: g.val, repel: !!res.repel, good, hide: !!g.hide, same: !!res.same, x: (g.x0 + g.x1) / 2, z: e.z });
       }
     } else if (e.k === 'foe') {
       if (!e.dead && Math.abs(e.z - s.z) < 0.7 && Math.abs(e.x - s.x) < e.r + R * (e.call ? 0.5 : 1)) {   // 喚出的小妖排成一排、只留一條道，判定放窄，大隊伍也鑽得過空道
@@ -677,9 +677,9 @@ export function botTarget(s) {
     let best = null, bv = -1;
     for (const g of gate.gates) {
       if (g.hide) continue;   // 機器人不猜機緣門
-      const res = gateResult(s.count, s.wlv, g);
+      const res = gateResult(s.count, s.wlv, g, s.wpn);
       let v = res.count * (1 + 0.4 * (res.wlv - 1)) / (1 + 0.4 * (s.wlv - 1));
-      if (g.op === 'wpn' && !res.repel) v = s.count * (g.val === s.wpn ? 1 : 1.02);
+      if (g.op === 'wpn' && !res.repel && !res.same) v = s.count * 1.02;   // 同一把武器 = 武器 +1，照上面的算法
       if (v > bv) { bv = v; best = g; }
     }
     return (best.x0 + best.x1) / 2;
