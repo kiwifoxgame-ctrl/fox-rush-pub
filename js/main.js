@@ -11,7 +11,7 @@ import { createAds } from './core/ads.js';
 import { createIap } from './core/iap.js';
 import { View as View2D } from './view/render.js';
 import { View as ViewGL, glSupported } from './view/render_gl.js';
-import { xmasOn, eveOn, giftReady, claimGift, XMAS } from './core/event.js';
+import { xmasOn, eveOn, giftReady, claimGift, XMAS, dayKey } from './core/event.js';
 import { featList, featState, readyCount, claimFeat, claimAll, featReached, recordRun } from './core/feats.js';
 import { DAILY, dailyOf, dailyOpen, dailyLevel, dailyReady, claimDaily, dailyRun } from './core/daily.js';
 import { TALE_JADE, taleList, taleOpen, taleRead, taleNew, taleCover, taleStage, taleText, readTale } from './core/tales.js';
@@ -41,10 +41,13 @@ let XMAS_ON = xmasOn(nowDate(), XMAS_TEST);
 let EVE_ON = XMAS_ON && eveOn(nowDate(), XMAS_TEST);   // 聖誕夜 12/24–25：金福燈（第 17 輪）
 const GIFT_ANY = XMAS_TEST === '1' || XMAS_TEST === 'eve';
 view.setXmas(XMAS_ON);
-/** 照現在的日期重算活動開關；有變回傳 true（一局打到一半不換，下一局才換） */
+/** 照現在的日期重算活動開關；有變回傳 true（一局打到一半不換，下一局才換）。
+ *  反饋 #124：活動開關沒變但換了一天也回傳 true，主畫面的紅包與每日試煉才會跟著換日 */
+let dayNow = dayKey(nowDate());
 function syncEvent() {
-  const x = xmasOn(nowDate(), XMAS_TEST), e = x && eveOn(nowDate(), XMAS_TEST);
-  if (x === XMAS_ON && e === EVE_ON) return false;
+  const x = xmasOn(nowDate(), XMAS_TEST), e = x && eveOn(nowDate(), XMAS_TEST), d = dayKey(nowDate()), newDay = d !== dayNow;
+  dayNow = d;
+  if (x === XMAS_ON && e === EVE_ON) return newDay;
   XMAS_ON = x; EVE_ON = e; xHome = null;
   view.setXmas(x); if (view !== mainView) mainView.setXmas(x);
   return true;
@@ -66,7 +69,7 @@ function adoptNewer() {
   if (has('[data-act="up"], .srow .chip.jade')) showUpgrades(); else if (has('[data-act="hero"], [data-act="buyhero"]')) showHeroes(); else if (has('.card.feat')) showFeats();
 }
 addEventListener('storage', e => { if (e.key === SAVE_KEY || e.key === null) adoptNewer(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { adoptNewer(); if (mode === 'home' && syncEvent()) refreshHome(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { adoptNewer(); homeClock(); } });
 // 雲端同步改到本機存檔：重新讀進來（每台裝置自己的語言與音量設定不動）
 cloud.onChange = () => { Object.assign(save, load(store)); if (mode === 'home') { refreshHome(); if (acctView) showAccount(); } };
 
@@ -125,7 +128,7 @@ function refreshHome() {
 // ---------- 每日試煉 ----------
 let dailyCur = null;                                  // 這一局打的是哪一天的試煉（null = 一般關卡）；跨午夜也算開打那天的
 const DAILY_TEST = DEV ? Q.get('day') : null;         // ?day=2026-12-28 本機測試指定日期
-const today = () => dailyOf(DAILY_TEST ? new Date(DAILY_TEST + 'T12:00:00') : new Date());
+const today = () => dailyOf(DAILY_TEST ? new Date(DAILY_TEST + 'T12:00:00') : nowDate());
 function refreshDaily() {
   const d = today(), b = $('btnDaily'), open = dailyOpen(save), ready = dailyReady(save, d.day);
   b.disabled = !open; b.classList.toggle('ready', ready);
@@ -317,7 +320,8 @@ function finishRun(delay) {
     res.feats = featReached(save) - had;   // 這局新達成幾階
   }
   snd.play(''); snd.sfx(res.win ? 'sfx_win' : 'sfx_lose');
-  setTimeout(() => { if (run && mode === 'run') showResult(res); }, delay);
+  const r = run;   // 反饋 #119：等結算的這段時間若已離開這一局（回主畫面再出發），舊結算不能蓋到新的一局上
+  setTimeout(() => { if (run === r && mode === 'run') showResult(res); }, delay);
 }
 function showSettings() {
   openModal(`<h2>${t('settings')}</h2>
@@ -600,10 +604,17 @@ async function setFpsMode(i) {
 }
 if (fpsEl) fpsEl.onclick = () => setFpsMode(fpsMode + 1);
 let evT = 0;
+/** 主畫面每分鐘、回到分頁時：活動開關或日期變了就重畫主畫面；開著的每日試煉面板也換成新的一天（反饋 #124） */
+function homeClock() {
+  if (mode !== 'home' || !syncEvent()) return false;
+  refreshHome();
+  if (modalOpen() && $('panel').querySelector('.dban')) showDaily();
+  return true;
+}
 function tick(now) {
   requestAnimationFrame(tick);
   const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now;
-  if (mode === 'home' && now - evT > 60000) { evT = now; if (syncEvent()) refreshHome(); }
+  if (mode === 'home' && now - evT > 60000) { evT = now; homeClock(); }
   if (mode === 'home' && XMAS_ON && xHome && !document.hidden) drawXmasHome(now);
   if (mode !== 'run' || !run) return;
   if (!paused && !TEST && !fpsEl && dt < 0.5) perf(dt);   // 很卡（每格 100ms 以上）也要能降畫質；診斷模式不自動降
@@ -620,6 +631,7 @@ function tick(now) {
         if (run.events.length) {
           for (const e of run.events) {
             if (e.e === 'boss') { banner(t('bossWarn')); snd.play('bgm_boss'); const h = $('hint'); h.textContent = t('hintBoss'); h.classList.remove('hidden'); setTimeout(() => h.classList.add('hidden'), 3500); }
+            if (e.e === 'move') $('banner').classList.add('hidden');   // 反饋 #125：首領出招時「首領來襲」橫幅還沒退，和招式名疊在一起 → 先收掉
             if (e.e === 'gate') { $('hint').classList.add('hidden'); if (!save.tut) { save.tut = true; commit(); } }
           }
           view.onEvents(run, run.events, n => snd.sfx(n));
@@ -630,7 +642,7 @@ function tick(now) {
     if ((run.phase === 'win' || run.phase === 'lose') && !endT) {
       endT = now;
       // 全滅：有廣告可看就先問要不要復活（每局一次），不要就照常結算
-      if (run.phase === 'lose' && !run.revived && ads.available) { snd.play(''); snd.sfx('sfx_lose'); setTimeout(() => { if (run && mode === 'run' && run.phase === 'lose') showRevive(); }, TEST ? 50 : 900); }
+      if (run.phase === 'lose' && !run.revived && ads.available) { snd.play(''); snd.sfx('sfx_lose'); const r = run; setTimeout(() => { if (run === r && mode === 'run' && run.phase === 'lose') showRevive(); }, TEST ? 50 : 900); }
       else finishRun(TEST ? 50 : 1300);
     }
     hud();
@@ -641,9 +653,12 @@ function tick(now) {
 // ---------- 輸入 ----------
 const cv = $('cv');
 let drag = null;
-cv.addEventListener('pointerdown', e => { snd.unlock(); drag = { x: e.clientX, t: targetX }; cv.setPointerCapture?.(e.pointerId); });
-cv.addEventListener('pointermove', e => { if (drag && run) targetX = Math.max(-ROAD, Math.min(ROAD, drag.t + (e.clientX - drag.x) * view.dpr / view.ppu0 * 1.25)); });
-addEventListener('pointerup', () => { drag = null; });
+// 反饋 #126：只跟第一根手指（記 pointerId）；第二指碰到畫面不換起點，放開第二指也不中斷拖曳
+cv.addEventListener('pointerdown', e => { snd.unlock(); if (drag) return; drag = { id: e.pointerId, x: e.clientX, t: targetX }; try { cv.setPointerCapture?.(e.pointerId); } catch { /* 指標已經不在了 */ } });
+cv.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id && run) targetX = Math.max(-ROAD, Math.min(ROAD, drag.t + (e.clientX - drag.x) * view.dpr / view.ppu0 * 1.25)); });
+const dragEnd = e => { if (drag && e.pointerId === drag.id) drag = null; };
+addEventListener('pointerup', dragEnd); addEventListener('pointercancel', dragEnd);
+addEventListener('blur', () => { drag = null; });
 addEventListener('pointerdown', () => snd.unlock(), { once: true });
 addEventListener('keydown', e => {
   if (e.key === 'Escape' && mode === 'home' && modalOpen()) { escPanel(); return; }
@@ -667,7 +682,7 @@ const FOX_TEST = {
   save, get run() { return run; }, get mode() { return mode; }, view, WEAPONS, snd,
   start: lv => startRun(lv), startDaily: () => startRun(dailyLevel(save), today()), home: showHome, setBot: v => { bot = v; }, setTarget: x => { targetX = x; },
   commit, heroOf, cloud, ads, iap, grant, IS_APP, MOCK_PAY, TRIAL, get XMAS_ON() { return XMAS_ON; }, get EVE_ON() { return EVE_ON; },
-  setNow: v => { fakeNow = v || null; }, syncEvent, adoptNewer,
+  setNow: v => { fakeNow = v || null; }, syncEvent, adoptNewer, homeClock, get targetX() { return targetX; },
   /** 快轉 n 格（不等畫面），自動測試用 */
   ff(n, useBot = true) { for (let i = 0; i < n && run && (run.phase === 'run' || run.phase === 'boss'); i++) { step(run, useBot ? botTarget(run) : targetX); view.onEvents(run, run.events, () => {}); run.events.length = 0; } return run && run.phase; },
 };
