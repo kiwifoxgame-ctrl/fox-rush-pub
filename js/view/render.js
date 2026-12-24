@@ -1,8 +1,8 @@
 // 局內畫面：偽 3D 跑道（地板逐列貼圖）、門、敵人、分身隊伍、彈幕與特效。只讀 state，不改規則。
 // 效能（手機 60fps）：地面畫在低解析度緩衝、文字／分身變體／雲／門板進動態圖集、同色路面合併成一次 fill、
 // 影子與疊加發光各自集中一趟、狀態只在改變時才送、每格不配置閉包（物件池）。量測：node tools/perf.mjs
-import { ROAD, squadR, heroOf, isGoodOp, laneOf, flowX, ELITE } from '../core/rules.js';
-import { eliteRing, eliteAura, furyAlpha } from './elite.js';
+import { ROAD, squadR, heroOf, isGoodOp, laneOf, flowX, ELITE, warded } from '../core/rules.js';
+import { eliteRing, eliteAura, eliteWard, furyAlpha } from './elite.js';
 import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
 import { lantern, tree, gift, hat, holly, snowman, hatPlace } from './xmas.js';
@@ -51,6 +51,12 @@ export function loadImage(src) {
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
 /** 機緣門上寫的字：一般只有「?」，半掩門（第 17 輪）露出符號「×?」 */
+/** 門上的字級：中日文字一個字算 1 格、其他 0.55 格，含中日文的字不超出門寬（「武器 +1」在三道門並排時原本會超出） */
+export function fitSize(str, w, size) {
+  let u = 0, cjk = false;
+  for (const ch of str) { const c = ch.codePointAt(0) > 0x2e7f; u += c ? 1 : ch === ' ' ? 0.3 : 0.58; cjk = cjk || c; }
+  return cjk ? Math.min(size, w * 0.86 / u) : size;
+}
 export const fateText = g => g.half ? gateLabel(g).replace(/[0-9]+/, '') + '?' : '?';
 export function gateLabel(g) {
   if (g.op === 'add') return '+' + g.val;
@@ -278,6 +284,11 @@ export class View {
       else if (e.e === 'fury') {   // 金睛加持（第 20 輪）：隊伍腳下亮起符陣（加成寫在 HUD 提示籤，不另外飄字）
         this.fx.push({ k: 'ring', x: s.x, y: 0.3, z: s.z + 0.6, life: 0.6, t0: 0.6, size: 4.2 });
       }
+      else if (e.e === 'ward') {   // 金睛護陣破了（第 22 輪）：每隻同排異獸身上的護罩碎成金光
+        for (const c of e.pos) { this.fx.push({ k: 'ring', x: c.x, y: 0.9, z: c.z, life: 0.4, t0: 0.4, size: 3.2 }); for (let i = 0; i < 6; i++) this.puff(c.x + (Math.random() - 0.5) * 1.1, 0.5 + Math.random() * 1.5, c.z, this.xmas && i % 2 ? 'fx_snow' : 'spark', 0.55); }
+        this.floats.push({ str: t('wardBreak'), col: '#fff0a0', x: e.pos.reduce((a, c) => a + c.x, 0) / e.pos.length, y: 4.3, z: e.z, life: 1.1 }); sfx('sfx_freeze');
+      }
+      else if (e.e === 'wardsee') this.floats.push({ str: t('wardTip'), col: '#ffd24a', x: 0, y: 5.4, z: e.z, life: 1.8, big: 1 });
       else if (e.e === 'shield') {
         this.floats.push({ str: t('shield'), col: '#9fe8ff', x: s.x, y: 3.2, z: s.z, life: 1.1, big: 1 });
         this.fx.push({ k: 'ring', x: s.x, y: 0.9, z: s.z, life: 0.45, t0: 0.45, size: 5 }); sfx('sfx_freeze');
@@ -424,6 +435,11 @@ export class View {
           }
           this.spr(it.k === 3 ? 'rock' : it.k === 4 ? 'urn' : e.sprite, it.x, it.y, hu);
           if (it.k === 2 && this.xmas && k > 4) this.xhat(e.sprite, it.x, it.y, hu);
+          if (it.k === 2 && warded(e)) {   // 金睛護陣：精怪活著時同排異獸罩著護罩
+            if (!this.wardC) this.wardC = [eliteWard(false), eliteWard(true)];
+            const x = this.xmas ? 1 : 0, C = this.wardC[x], fw = this.dyn.get('eward' + x, C.width, C.height, g => g.drawImage(C, 0, 0));
+            this.A(0.82 + 0.16 * Math.sin(this.time * 5 + e.x * 2)); this.blit(this.dyn.c, fw, it.x, it.y - hu * 0.5, hu * 1.66, 1, 0); this.A(1);
+          }
           if (el) { this.C('lighter'); for (let i = 0; i < 3; i++) { const a = this.time * 2.2 + i * 2.094 + e.z; this.spr('spark', it.x + Math.cos(a) * hu * 0.45, it.y - hu * (0.4 + 0.3 * Math.sin(a * 1.3 + i)), k * 0.45, 1, a); } this.C('source-over'); }   // 繞身金火花
         }
         if (it.k === 3 || k < 6) break;
@@ -702,13 +718,13 @@ export class View {
       const size = Math.min(k * 1.05, w * 1.7 / Math.max(2, label.length));
       if (gt.need) {
         this.text('≥' + gt.need, cx, y + h * 0.26, Math.min(k * 0.72, w * 1.5 / (String(gt.need).length + 1)), '#fff', 'rgba(60,10,110,.9)');
-        this.text(label, cx, y + h * 0.66, size * 0.8, '#fff3b0', 'rgba(60,10,110,.9)');
+        this.text(label, cx, y + h * 0.66, fitSize(label, w, size * 0.8), '#fff3b0', 'rgba(60,10,110,.9)');
       } else if (gt.op === 'wpn') {
         const rot = SHOT_ROT[gt.val], f = ATLAS[SHOT_SPR[gt.val]];
         this.spr(SHOT_SPR[gt.val], cx, y + h * 0.34, rot ? k * 0.9 * f[3] / f[2] * 1.6 : k * 0.9, 1, rot ? -Math.PI / 2 : 0);
         const wl = gt.val === s.wpn ? t('g_lvl', { n: 1 }) : label;   // 和手上同一把：寫「武器 +1」（反饋 #104）
-        this.text(wl, cx, y + h * 0.74, Math.min(k * 0.55, w * 1.6 / Math.max(2, wl.length)), '#fff', 'rgba(120,60,0,.9)');
-      } else this.text(label, cx, y + h * 0.5, size, '#fff', kind === 'bad' ? 'rgba(130,0,25,.9)' : kind === 'gold' ? 'rgba(120,60,0,.9)' : 'rgba(0,50,130,.9)');
+        this.text(wl, cx, y + h * 0.74, fitSize(wl, w, Math.min(k * 0.55, w * 1.6 / Math.max(2, wl.length))), '#fff', 'rgba(120,60,0,.9)');
+      } else this.text(label, cx, y + h * 0.5, fitSize(label, w, size), '#fff', kind === 'bad' ? 'rgba(130,0,25,.9)' : kind === 'gold' ? 'rgba(120,60,0,.9)' : 'rgba(0,50,130,.9)');
     }
     this.A(1);
   }

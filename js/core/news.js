@@ -226,6 +226,28 @@ export const NEWS = [
         '疾走録に「金睛の威」を追加：金睛の加護を発動して霊玉を受け取れます。'],
     },
   },
+  {
+    id: 22, date: '2026-12-24',
+    title: { 'zh-Hant': '金睛護陣', 'zh-Hans': '金睛护阵', en: 'Golden Ward', ja: '金睛の護陣' },
+    body: {
+      'zh-Hant': ['第 9 關起，路上的金睛精怪會替同一排的異獸張開護陣：精怪還活著時，罩著金色護罩的異獸受到的傷害減少 40%。',
+        '先打倒金睛精怪，護陣就破，還能拿到金睛加持（6 秒火力 +30%）趁勢清掉整排。每局第一次遇到護陣時畫面會提醒。',
+        '聖誕祭期間護罩是朱紅金邊的款式。',
+        '修正：三道門並排時，門上的「武器 +1」不再超出門的寬度。'],
+      'zh-Hans': ['第 9 关起，路上的金睛精怪会替同一排的异兽张开护阵：精怪还活着时，罩着金色护罩的异兽受到的伤害减少 40%。',
+        '先打倒金睛精怪，护阵就破，还能拿到金睛加持（6 秒火力 +30%）趁势清掉整排。每局第一次遇到护阵时画面会提醒。',
+        '圣诞祭期间护罩是朱红金边的款式。',
+        '修正：三道门并排时，门上的“武器 +1”不再超出门的宽度。'],
+      en: ['From stage 9, a Golden-eyed Elite on the road raises a ward over the beasts in its row: while the elite is alive, beasts inside a golden bubble take 40% less damage.',
+        'Drop the elite first to break the ward, then use the Golden Eye blessing (+30% firepower for 6 seconds) to clear the rest of the row. A reminder appears the first time you meet a ward in each run.',
+        'During the Snowy Yule Fest the bubbles are red with gold trim.',
+        'Fixed: with three gates side by side, the "Weapon +1" label no longer spills past the gate.'],
+      ja: ['ステージ 9 から、道中の金睛の精怪が同じ列の異獣に護陣を張ります。精怪が生きている間、金色の護りに包まれた異獣は受けるダメージが 40% 減ります。',
+        '先に金睛の精怪を倒すと護陣が崩れ、金睛の加護（6 秒間 火力 +30%）で残りを一気に片付けられます。各プレイで最初に護陣に出会ったときは画面に知らせが出ます。',
+        '雪夜の聖誕祭の期間中、護りは朱色に金の縁取りになります。',
+        '修正：門が 3 つ並んだとき、門の「武器 +1」の文字が門の幅からはみ出さなくなりました。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

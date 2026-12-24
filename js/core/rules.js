@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 13;
+export const SIM_VER = 14;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -34,8 +34,10 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flow
 // 半掩門（第 17 輪）：第 12 關起的第二道機緣門露出符號（＋／×／−／÷）只藏數字（g.half）；加成照舊、不多抽亂數
 export const FATE = { from: 6, two: 12, add: 1.6 };
 // 金睛精怪（第 18 輪）：第 7 關起每關兩隻（第 15 關起三隻）異獸血較厚、打倒給大量靈玉；用另一條亂數挑，關卡排法與 est 不變
-export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3, call: 10, callJade: 0.4, fury: 1.3, furyT: 6 };   // fury：打倒精怪後 furyT 秒火力 ×fury（金睛加持，第 20 輪）
+export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3, call: 10, callJade: 0.4, fury: 1.3, furyT: 6, ward: 9, wardK: 0.6 };   // fury：打倒精怪後 furyT 秒火力 ×fury（金睛加持，第 20 輪）
 // 精怪領陣（第 19 輪）：第 call 關起，首領喚妖群的每一排小妖有一隻是金睛精怪（血 ×hp、打倒給精怪靈玉，強度項 ×callJade），用招式那條亂數挑、不多抽
+// 金睛護陣（第 22 輪）：第 ward 關起，路上的精怪活著時，同一排的異獸（genLevel 標 e.ward，createRun 連到 e.lead）受到的傷害 ×wardK；
+// 精怪倒下（射倒或撞上）護陣就破（事件 ward）。不多抽亂數；首領喚來的精怪沒有護陣。
 export const flowX = (e, d) => 2 * Math.sin(e.ph + d * SPRING.flowW);
 // 首領招式（第 7 輪）：第 4 關起，首領出手時招式和普通落雷交替，一開場（first 秒）就先出招。sweep 連環雷＝三條道照順序落雷（gap 秒一道）；
 // orb 滾地妖珠＝沿著道滾過來（第 10 關起兩顆），射破給靈玉、撞上損失 loss。拖過 rage 秒後只剩全場攻擊。
@@ -282,7 +284,7 @@ export function genLevel(level, opt = {}) {
     for (let n = level >= ELITE.more ? 3 : 2; n > 0 && foes.length; n--) {
       const e = foes[Math.floor(re() * foes.length)];
       e.elite = true; e.hp *= ELITE.hp; e.hpMax = e.hp;
-      for (let i = foes.length - 1; i >= 0; i--) if (Math.abs(foes[i].z - e.z) < 3) foes.splice(i, 1);
+      for (let i = foes.length - 1; i >= 0; i--) if (Math.abs(foes[i].z - e.z) < 3) { if (level >= ELITE.ward && foes[i] !== e) foes[i].ward = true; foes.splice(i, 1); }
     }
   }
   // 聖誕禮盒：再一條亂數
@@ -306,6 +308,7 @@ export function createRun(level, opt = {}) {
   const T = opt.trial || '';
   if (T === 'lone') start = Math.max(2, Math.round(start * TRIAL.lone.start));
   const lv = genLevel(level, { xmas: !!opt.xmas, eve: !!opt.xmas && !!opt.eve, trial: T, seed: opt.seed, theme: opt.theme });
+  for (const e of lv.ents) if (e.ward) e.lead = lv.ents.find(o => o.elite && Math.abs(o.z - e.z) < 3);   // 金睛護陣：同排異獸連到那隻精怪
   return {
     level, trial: T, spd: SPEED * (T === 'swift' ? TRIAL.swift.spd : 1), theme: lv.theme, hero: hero.id, length: lv.length, par: lv.est,
     t: 0, z: 0, x: 0, count: start, peak: start,
@@ -316,7 +319,7 @@ export function createRun(level, opt = {}) {
     bump: hero.id === 'xuanyue' ? 0.7 : 1,             // 撞上異獸、岩石的損失
     magnet: hero.id === 'zhuling' ? 3 : 0,             // 靈玉拾取範圍
     shield: hero.id === 'feiying' ? 1 : 0, volley: 0,  // 護盾：擋掉下一次損失（門的減除不算）
-    ents: lv.ents, flows: lv.ents.filter(e => e.flow), head: 0, shots: [], jade: 0, kills: 0, fury: 0,
+    ents: lv.ents, flows: lv.ents.filter(e => e.flow), wardSeen: !lv.ents.some(e => e.lead), head: 0, shots: [], jade: 0, kills: 0, fury: 0,
     phase: 'run', boss: { ...lv.boss, hpMax: lv.boss.hp, x: 0, z: lv.length, r: 1.5, t: 0, next: level >= MOVE.from ? MOVE.first : 2.2, tele: null, n: 0 },
     events: [],
   };
@@ -341,6 +344,16 @@ const target = e => (e.k === 'foe' || e.k === 'orb' || e.k === 'urn' || e.k === 
 /** 武器覺醒了沒（到最高等級） */
 export const awakened = wlv => wlv >= MAX_WLV;
 
+/** 這隻異獸現在有沒有被精怪的護陣罩著 */
+export const warded = e => !!(e.lead && !e.lead.dead && !e.dead);
+/** 精怪倒下：護陣破了（還活著的同排異獸才算） */
+function wardBreak(s, e) {
+  if (!e.elite || e.call) return;
+  const pos = [];
+  for (let i = s.head; i < s.ents.length && s.ents[i].z < e.z + 3; i++) { const o = s.ents[i]; if (o.lead === e && !o.dead) pos.push({ x: o.x, z: o.z }); }
+  if (pos.length) { s.wards = (s.wards || 0) + 1; s.events.push({ e: 'ward', x: e.x, z: e.z, pos }); }
+}
+
 function damage(s, e, dmg, isBoss) {
   if (isBoss) {
     if (s.boss.hp <= 0) return;
@@ -353,7 +366,7 @@ function damage(s, e, dmg, isBoss) {
     return;
   }
   if (e.dead) return;
-  e.hp -= dmg;
+  e.hp -= warded(e) ? dmg * ELITE.wardK : dmg;
   if (e.hp > 0) return;
   e.dead = true;
   if (e.k === 'lamp') {
@@ -370,6 +383,7 @@ function damage(s, e, dmg, isBoss) {
     s.jade += j;
     if (e.elite) s.elites = (s.elites || 0) + 1;
     s.events.push({ e: 'kill', x: e.x, z: e.z, jade: j, elite: !!e.elite });
+    wardBreak(s, e);
     if (e.elite) { s.fury = ELITE.furyT; s.furies = (s.furies || 0) + 1; s.events.push({ e: 'fury', x: e.x, z: e.z }); }   // 金睛加持：再打倒一隻就重新計時
   } else {
     s.count = Math.min(MAX_COUNT, s.count + e.gift);
@@ -580,6 +594,7 @@ export function step(s, targetX) {
     } else if (e.k === 'foe') {
       if (!e.dead && Math.abs(e.z - s.z) < 0.7 && Math.abs(e.x - s.x) < e.r + R * (e.call ? 0.5 : 1)) {   // 喚出的小妖排成一排、只留一條道，判定放窄，大隊伍也鑽得過空道
         e.dead = true;
+        wardBreak(s, e);
         lose(s, Math.ceil(e.pow * e.hp / e.hpMax * s.bump), 'foe', e.x, e.z);
       }
     } else if (e.k === 'orb') {
@@ -615,6 +630,7 @@ export function step(s, targetX) {
     }
   }
   while (s.head < s.ents.length && s.ents[s.head].z < s.z - 3) s.head++;
+  if (!s.wardSeen) for (let i = s.head; i < s.ents.length && s.ents[i].z < s.z + 20; i++) if (warded(s.ents[i])) { s.wardSeen = true; s.events.push({ e: 'wardsee', z: s.ents[i].z }); break; }   // 這局第一次遇到護陣：提示一次
   if (s.phase === 'lose') return s;
 
   if (s.fury > 0) s.fury = Math.max(0, s.fury - DT);
@@ -691,7 +707,7 @@ export function botTarget(s) {
       const pack = s.ents.filter(e => e.k === 'foe' && !e.dead && Math.abs(e.z - foe.z) < 2);
       for (const x of [s.x, -2.4, 2.4, 0, -1.2, 1.2]) if (pack.every(e => Math.abs(e.x - x) > e.r + R + 0.1)) return x;
     }
-    return foe.x;
+    return warded(foe) ? foe.lead.x : foe.x;   // 有護陣：先打那隻精怪
   }
   if (first && first.flow) return flowX(first, 0);   // 流泉：走到泉上那一刻它會在哪
   if (first) return first.x;
