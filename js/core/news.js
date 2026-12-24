@@ -282,6 +282,20 @@ export const NEWS = [
         '設定の「ご意見」が利用できるようになりました。ぜひご感想をお寄せください。'],
     },
   },
+  {
+    id: 24, date: '2026-12-25',
+    title: { 'zh-Hant': '破陣餘震＋換帳號登入修正', 'zh-Hans': '破阵余震＋换账号登录修正', en: 'Ward Aftershock & account switch fix', ja: '陣崩しの余震＋アカウント切替の修正' },
+    body: {
+      'zh-Hant': ['破陣餘震：打倒金睛精怪、護陣破掉的那一下，同排異獸各掉 35% 血量；撐不住的直接倒下，照算擊殺、照給靈玉。先打精怪更划算了。',
+        '修正：登出後在同一台裝置改用另一個信箱登入，上一個帳號留下的進度不會再混進新帳號；那些進度另外保留著，重新登入原本的帳號就會回來。'],
+      'zh-Hans': ['破阵余震：打倒金睛精怪、护阵破掉的那一下，同排异兽各掉 35% 血量；撑不住的直接倒下，照算击杀、照给灵玉。先打精怪更划算了。',
+        '修正：退出登录后在同一台设备改用另一个邮箱登录，上一个账号留下的进度不会再混进新账号；那些进度另外保留着，重新登录原本的账号就会回来。'],
+      en: ['Ward Aftershock: when a golden-eyed elite falls and its ward breaks, every beast in that row loses 35% of its health. Any that cannot take it drop on the spot — kills and jade count as usual. Going for the elite first pays off even more.',
+        'Fixed: after logging out and logging in with a different email on the same device, progress left behind by the previous account no longer mixes into the new one. It is kept aside and comes back when you log in to the original account again.'],
+      ja: ['陣崩しの余震：金睛の精怪を倒して護陣が崩れた瞬間、同じ列の異獣がそれぞれ体力の 35% を失います。耐えられなければその場で倒れ、撃破数も霊玉もそのまま入ります。精怪を先に狙うのがさらにお得に。',
+        '修正：ログアウト後に同じ端末で別のメールでログインしても、前のアカウントの進行が新しいアカウントに混ざらなくなりました。前の進行は別に保管され、元のアカウントでログインし直すと戻ります。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

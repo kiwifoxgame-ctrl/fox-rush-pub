@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 15;
+export const SIM_VER = 16;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -34,7 +34,7 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flow
 // 半掩門（第 17 輪）：第 12 關起的第二道機緣門露出符號（＋／×／−／÷）只藏數字（g.half）；加成照舊、不多抽亂數
 export const FATE = { from: 6, two: 12, add: 1.6 };
 // 金睛精怪（第 18 輪）：第 7 關起每關兩隻（第 15 關起三隻）異獸血較厚、打倒給大量靈玉；用另一條亂數挑，關卡排法與 est 不變
-export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3, call: 10, callJade: 0.4, fury: 1.3, furyT: 6, ward: 9, wardK: 0.6 };   // fury：打倒精怪後 furyT 秒火力 ×fury（金睛加持，第 20 輪）
+export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3, call: 10, callJade: 0.4, fury: 1.3, furyT: 6, ward: 9, wardK: 0.6, shock: 0.35 };   // fury：打倒精怪後 furyT 秒火力 ×fury（金睛加持，第 20 輪）
 // 精怪領陣（第 19 輪）：第 call 關起，首領喚妖群的每一排小妖有一隻是金睛精怪（血 ×hp、打倒給精怪靈玉，強度項 ×callJade），用招式那條亂數挑、不多抽
 // 金睛護陣（第 22 輪）：第 ward 關起，路上的精怪活著時，同一排的異獸（genLevel 標 e.ward，createRun 連到 e.lead）受到的傷害 ×wardK；
 // 精怪倒下（射倒或撞上）護陣就破（事件 ward）。不多抽亂數；首領喚來的精怪沒有護陣。
@@ -351,7 +351,11 @@ function wardBreak(s, e) {
   if (!e.elite || e.call) return;
   const pos = [];
   for (let i = s.head; i < s.ents.length && s.ents[i].z < e.z + 3; i++) { const o = s.ents[i]; if (o.lead === e && !o.dead) pos.push({ x: o.x, z: o.z }); }
-  if (pos.length) { s.wards = (s.wards || 0) + 1; s.events.push({ e: 'ward', x: e.x, z: e.z, pos }); }
+  if (!pos.length) return;
+  s.wards = (s.wards || 0) + 1;
+  const ev = { e: 'ward', x: e.x, z: e.z, pos, shock: 0 }; s.events.push(ev);
+  // 破陣餘震（第 24 輪）：護陣破的那一下，同排還活著的異獸各掉 shock × 血量上限（會打倒就算擊殺、照給靈玉）
+  for (let i = s.head; i < s.ents.length && s.ents[i].z < e.z + 3; i++) { const o = s.ents[i]; if (o.lead === e && !o.dead) { damage(s, o, o.hpMax * ELITE.shock); ev.shock++; if (o.dead) s.shocks = (s.shocks || 0) + 1; } }
 }
 
 function damage(s, e, dmg, isBoss) {
@@ -707,6 +711,7 @@ export function botTarget(s) {
       const pack = s.ents.filter(e => e.k === 'foe' && !e.dead && Math.abs(e.z - foe.z) < 2);
       for (const x of [s.x, -2.4, 2.4, 0, -1.2, 1.2]) if (pack.every(e => Math.abs(e.x - x) > e.r + R + 0.1)) return x;
     }
+    if (d < 1.2 && Math.abs(foe.x - s.x) > foe.r + R) return s.x;   // 已經並排、打不到了（例如撞破護陣後旁邊被餘震打殘的那隻）：不要橫著撞上去
     return warded(foe) ? foe.lead.x : foe.x;   // 有護陣：先打那隻精怪
   }
   if (first && first.flow) return flowX(first, 0);   // 流泉：走到泉上那一刻它會在哪

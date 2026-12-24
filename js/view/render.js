@@ -286,7 +286,8 @@ export class View {
       }
       else if (e.e === 'ward') {   // 金睛護陣破了（第 22 輪）：每隻同排異獸身上的護罩碎成金光
         for (const c of e.pos) { this.fx.push({ k: 'ring', x: c.x, y: 0.9, z: c.z, life: 0.4, t0: 0.4, size: 3.2 }); for (let i = 0; i < 6; i++) this.puff(c.x + (Math.random() - 0.5) * 1.1, 0.5 + Math.random() * 1.5, c.z, this.xmas && i % 2 ? 'fx_snow' : 'spark', 0.55); }
-        this.floats.push({ str: t('wardBreak'), col: '#fff0a0', x: e.pos.reduce((a, c) => a + c.x, 0) / e.pos.length, y: 4.3, z: e.z, life: 1.1 }); sfx('sfx_freeze');
+        if (e.shock) for (const c of e.pos) this.fx.push({ k: 'burst', x: c.x, y: 1, z: c.z, life: 0.35, t0: 0.35, size: 2.6 });   // 破陣餘震（第 24 輪）：同排每隻身上再炸一下
+        this.floats.push({ str: t(e.shock ? 'wardShock' : 'wardBreak'), col: '#fff0a0', x: e.pos.reduce((a, c) => a + c.x, 0) / e.pos.length, y: this.floats.reduce((y, f) => (f.ek && f.life > 0.3 ? Math.max(y, f.y + 1.1) : y), 4.3), z: e.z, life: 1.1, ek: 1 }); sfx('sfx_freeze');   // 和精怪靈玉飄字一起往上錯開，不疊字
       }
       else if (e.e === 'wardsee') this.floats.push({ str: t('wardTip'), col: '#ffd24a', x: 0, y: 5.4, z: e.z, life: 1.8, big: 1 });
       else if (e.e === 'shield') {

@@ -1,9 +1,12 @@
 // 信箱帳號＋雲端存檔（選用）。沒綁信箱就完全不連線，存檔只在這個瀏覽器。
 // 綁定或登入後存檔會備份到伺服器（/acct/*），別的裝置用信箱＋密碼登入就拿得到；兩邊都有存檔時用 mergeSaves 合併。
 // 伺服器模組與 DualSeal／FoxSurvive／FoxTD 是同一份（acct/），改了要同步。
-import { SAVE_KEY, normalize, mergeSaves } from './save.js';
+import { SAVE_KEY, normalize, mergeSaves, newSave } from './save.js';
 
 export const ACCT_KEY = 'foxrush.acct.v1';
+// 反饋 #140：這個瀏覽器的存檔上次是跟哪個帳號（playerId）同步的；換別的帳號登入時不合併，
+// 前一個帳號留在這台的存檔收進 STASH（照 playerId 分開放），換回那個帳號登入時再併回去。
+export const OWNER_KEY = 'foxrush.owner.v1', STASH_KEY = 'foxrush.stash.v1';
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const check = {
   email: v => { v = String(v || '').trim(); if (!EMAIL.test(v)) throw new Error('bad_email'); return v; },
@@ -63,6 +66,7 @@ export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a
         const r = await call('GET', '/acct/save?slot=' + slot, undefined, this.st.token);
         if (r.status === 401) { this.st = {}; this.keep(); throw new Error('signed_out'); }   // 在別處改了密碼：這台登出，存檔留著
         const srv = ok(r), mine = normalize(get(SAVE_KEY));
+        if (this.st.playerId && get(OWNER_KEY) !== this.st.playerId) set(OWNER_KEY, this.st.playerId);   // 這台的存檔現在跟著這個帳號
         const full = !!srv.perks?.full;   // 試玩白名單：伺服器說這個信箱解鎖全部內容
         if (!!this.st.full !== full) { this.st.full = full; this.keep(); this.perksChanged = true; }
         const all = mergeSaves(mine, srv.data ? normalize(srv.data) : null);
@@ -101,7 +105,23 @@ export function createCloud({ store, base = '', fetchImpl = (...a) => fetch(...a
       }
     },
     async bindConfirm(code) { const b = ok(await call('POST', '/acct/bind/confirm', { code }, this.st.token)); this.st.email = b.email; this.keep(); await this.sync(); return b.email; },
-    async adopt(b) { this.st = { playerId: b.playerId, token: b.token, email: b.email }; this.keep(); await this.sync(); if (this.status !== 'ok') throw new Error(this.lastError || 'offline'); },
+    async adopt(b) {
+      const owner = get(OWNER_KEY), stash = get(STASH_KEY) || {};
+      this.switched = !!owner && owner !== b.playerId;
+      if (this.switched) {   // 這台的存檔是另一個帳號的：收起來，從空白存檔開始接這個帳號的雲端存檔
+        const mine = normalize(get(SAVE_KEY)), fresh = newSave();
+        for (const k of LOCAL_ONLY) fresh[k] = mine[k];
+        stash[owner] = stash[owner] ? mergeSaves(normalize(stash[owner]), mine) : mine;
+        set(SAVE_KEY, fresh);
+      }
+      if (stash[b.playerId]) {   // 這個帳號之前留在這台的進度：併回來
+        const mine = normalize(get(SAVE_KEY)), all = mergeSaves(mine, normalize(stash[b.playerId]));
+        for (const k of LOCAL_ONLY) all[k] = mine[k];
+        set(SAVE_KEY, all); delete stash[b.playerId];
+      }
+      set(STASH_KEY, stash); set(OWNER_KEY, b.playerId);
+      this.st = { playerId: b.playerId, token: b.token, email: b.email }; this.keep(); await this.sync(); if (this.status !== 'ok') throw new Error(this.lastError || 'offline');
+    },
     async login(email, password) { await this.adopt(ok(await call('POST', '/acct/login', { email, password }))); },
     async resetRequest(email) { ok(await call('POST', '/acct/reset/request', { email, lang: mailLang(lang()) })); },
     async resetConfirm(email, code, password) { await this.adopt(ok(await call('POST', '/acct/reset/confirm', { email, code, password }))); },

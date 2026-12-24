@@ -427,6 +427,7 @@ async function acctGo() {
     else if (v === 'reset') { await cloud.resetRequest(email); acctEmail = email; acctView = 'resetCode'; }
     else if (v === 'resetCode') await cloud.resetConfirm(email, code, pw);
     Object.assign(save, load(store)); refreshHome();
+    if ((v === 'login' || v === 'resetCode') && cloud.switched) acctMsg = t('acctSwitched');   // 反饋 #140：換了帳號，說明上一個帳號的進度去哪了
   } catch (e) { acctMsg = errText(e); acctErr = true; snd.sfx('sfx_error'); }
   acctBusy = false;
   if (acctView && modalOpen()) showAccount();
