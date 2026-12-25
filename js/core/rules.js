@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 19;
+export const SIM_VER = 20;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -35,6 +35,8 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flow
 // 護身靈符（第 27 輪）：第 from 關起每關一枚（第 two 關起兩枚）浮在第 6、10 段中間某條道上，走過去撿到 = 護盾 +1（擋掉下一次損失，最多疊 max 層；滿了改給靈玉）。
 // 用另一條亂數，關卡排法與 est 不變；機器人會去撿
 export const CHARM = { from: 5, two: 14, segs: [6, 10], max: 2, jade: 6 };
+// 首領破綻（第 29 輪）：閃過一道瞄準隊伍的落雷（事件 dodge）後 t 秒，首領受到的傷害 ×k；再閃過一道重新計時
+export const OPEN = { t: 3, k: 1.3 };
 export const FATE = { from: 6, two: 12, add: 1.6 };
 // 金睛精怪（第 18 輪）：第 7 關起每關兩隻（第 15 關起三隻）異獸血較厚、打倒給大量靈玉；用另一條亂數挑，關卡排法與 est 不變
 export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3, call: 10, callJade: 0.4, fury: 1.3, furyT: 6, ward: 9, wardK: 0.6, shock: 0.35 };   // fury：打倒精怪後 furyT 秒火力 ×fury（金睛加持，第 20 輪）
@@ -248,26 +250,28 @@ export function genLevel(level, opt = {}) {
     else if (m === 5) gateRow(z, level >= 2 && (r() < 0.55 || T === 'ward') ? 'thr' : 'weapon');
     else gateRow(z, r() < 0.2 && level > 2 ? 'bad' : r() < 0.5 ? 'weapon' : 'easy');
   }
-  // 福燈另外用一條亂數，不影響原本關卡的排法
-  const rl = rng32(level * 104729 + 7);
-  for (const L of lamps) {
-    const hp = Math.max(4, Math.pow(L.est, 0.85) * 3.33 * wMul(L.estW) * LAMP.hp) * (L.gold ? LAMP.goldHp : 1);
-    const e = { k: 'lamp', z: L.z, x: -2 + Math.floor(rl() * 3) * 2, hp, hpMax: hp, r: 0.6, v: (6 + level) * (L.gold ? LAMP.gold : 1), dead: false };
-    if (L.gold) e.gold = true;
-    ents.push(e);
-  }
   // 靈泉也用另一條亂數（原本關卡排法不變）
   const rs = rng32(level * 15485863 + 29);
   springs.forEach((W, j) => {
     const x = -2 + Math.floor(rs() * 3) * 2, flow = level >= SPRING.flow && j === 1;   // 流泉不多抽亂數，其他靈泉位置不變
     const e = { k: 'spring', z: W.z, x, gift: Math.max(SPRING.min, Math.round(W.est * SPRING.k * (flow ? SPRING.flowK : 1))), got: false };
     if (flow) { e.flow = true; e.ph = (level * 1.7 + 0.6) % (Math.PI * 2); e.x = flowX(e, e.z); }
-    ents.push(e);
+    ents.push(e); W.x = e.x;
   });
+  // 反饋 #182：每日試煉「泉湧」每一段中間都有靈泉，靈符／福燈抽到同一條道會疊在一起 → 換到下一條道（不多抽亂數；一般關卡段落本來就錯開，不受影響）
+  const clearLane = (x, z, list) => { const hit = v => list.some(W => Math.abs(W.z - z) < 3 && Math.abs(W.x - v) < 1.2); for (let i = 0; i < 3; i++) { const v = ((x + 2) / 2 + i) % 3 * 2 - 2; if (!hit(v)) return v; } return x; };
+  // 福燈另外用一條亂數，不影響原本關卡的排法
+  const rl = rng32(level * 104729 + 7);
+  for (const L of lamps) {
+    const hp = Math.max(4, Math.pow(L.est, 0.85) * 3.33 * wMul(L.estW) * LAMP.hp) * (L.gold ? LAMP.goldHp : 1);
+    const e = { k: 'lamp', z: L.z, x: clearLane(-2 + Math.floor(rl() * 3) * 2, L.z, springs), hp, hpMax: hp, r: 0.6, v: (6 + level) * (L.gold ? LAMP.gold : 1), dead: false };
+    if (L.gold) e.gold = true;
+    ents.push(e);
+  }
   // 護身靈符：再一條亂數
   if (level >= CHARM.from) {
     const rc = rng32(level * 86028121 + 41);
-    CHARM.segs.slice(0, level >= CHARM.two ? 2 : 1).forEach(i => { if (i < segs) ents.push({ k: 'charm', z: 30 + i * SEG + SEG / 2, x: -2 + Math.floor(rc() * 3) * 2, v: CHARM.jade + level, got: false }); });
+    CHARM.segs.slice(0, level >= CHARM.two ? 2 : 1).forEach(i => { if (i < segs) ents.push({ k: 'charm', z: 30 + i * SEG + SEG / 2, x: clearLane(-2 + Math.floor(rc() * 3) * 2, 30 + i * SEG + SEG / 2, springs), v: CHARM.jade + level, got: false }); });
   }
   // 機緣門：再一條亂數挑門（關卡排法、est 都不變）。同排一定留一道看得見的好門
   if (level >= FATE.from) {
@@ -370,7 +374,7 @@ function wardBreak(s, e) {
 function damage(s, e, dmg, isBoss) {
   if (isBoss) {
     if (s.boss.hp <= 0) return;
-    s.boss.hp -= dmg * s.bossMul;
+    s.boss.hp -= dmg * s.bossMul * (s.boss.open > 0 ? OPEN.k : 1);   // 首領破綻（第 29 輪）
     if (s.boss.hp <= 0) {
       s.boss.hp = 0; s.phase = 'win'; s.kills++;
       s.jade += Math.round((10 + s.level * 6) * s.jadeMul);
@@ -488,6 +492,7 @@ function stepBoss(s) {
   const B = s.boss;
   B.t += DT;
   B.x = 1.5 * Math.sin(B.t * 0.9);
+  if (B.open > 0) B.open = Math.max(0, B.open - DT);
   for (const e of s.ents) {
     if (e.k === 'orb' || e.k === 'gale' || e.call) e.z -= MOVE.orbSpd * DT;   // 妖珠、旋風與喚出的小妖同速，ents 才維持照 z 排序；倒下的也照走（停在原地會擋住後面那隻的命中與碰撞判定，第 20 輪修正）
     if (e.k === 'gale' && !e.dead) {   // 旋風：離隊伍 galeAt 起，在 galeSlide 距離內從起點道滑到目標道
@@ -508,7 +513,7 @@ function stepBoss(s) {
       if (hit) lose(s, Math.max(2, s.count * Math.min(1, (B.tele.move ? 0.2 : 0.25) * (1 + TRIAL_ROW * row))) * s.guard, 'boss');
       if (hit && row && s.phase !== 'lose') s.events.push({ e: 'rowhit', n: row + 1 });
       if (s.trial && !all) B.row = hit ? row + 1 : 0;
-      if (aim && !hit) { s.dodges = (s.dodges || 0) + 1; s.events.push({ e: 'dodge' }); }   // 落雷瞄準時在那條道、落下時已經閃開（疾行錄「避雷」）
+      if (aim && !hit) { s.dodges = (s.dodges || 0) + 1; B.open = OPEN.t; s.opens = (s.opens || 0) + 1; s.events.push({ e: 'dodge' }, { e: 'open', x: B.x, z: B.z }); }   // 落雷瞄準時在那條道、落下時已經閃開（疾行錄「避雷」）
       if (!B.tele.parts.length) B.tele = null;
     }
   } else if (B.t >= B.next) {

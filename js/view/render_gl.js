@@ -2,7 +2,8 @@
 // 做法：全部用物件池裡的 Sprite（同一張貼圖會自動合批）、依深度設 zIndex；地面是一個網格（頂點固定、每格只改 UV）；
 // 文字用 BitmapText（字形進字型圖集，數字改變不必重畫）；矩形用白色 Sprite 染色；分身翻轉用負縮放。
 // 只讀 state，不改規則。量測：node tools/perf_ab.mjs
-import { ROAD, heroOf, isGoodOp, laneOf, flowX, ELITE, squadR, warded } from '../core/rules.js';
+import { ROAD, heroOf, isGoodOp, laneOf, flowX, ELITE, OPEN, squadR, warded } from '../core/rules.js';
+import { openRing, openAlpha } from './open.js';
 import { eliteRing, eliteAura, eliteWard, furyAlpha } from './elite.js';
 import { t } from '../core/i18n.js';
 import { ATLAS } from './atlas.js';
@@ -302,6 +303,12 @@ export class View {
       else if (e.e === 'orbdie') {   // 妖珠（雪球）射破：碎光＋靈玉
         for (let i = 0; i < 12; i++) this.puff(e.x, 0.9, e.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.6);
         this.floats.push({ str: t('orbJade', { n: e.jade }), col: '#ffe08a', x: e.x, y: 2, z: e.z, life: 0.9 }); sfx('sfx_kill');
+      }
+      else if (e.e === 'open') {   // 首領破綻（第 29 輪）：閃過瞄準的落雷，首領腳下符陣裂開
+        this.floats.push({ str: t('bossOpen', { p: Math.round((OPEN.k - 1) * 100) }), col: '#ffe08a', x: 0, y: 5.4, z: e.z, life: 1, big: 1 });   // 寫在首領頭上（和招式橫幅同一個位置），不蓋住首領
+        this.fx.push({ k: 'ring', x: e.x, y: 0.4, z: e.z, life: 0.5, t0: 0.5, size: 7 }, { k: 'burst', x: e.x, y: 1.6, z: e.z, life: 0.35, t0: 0.35, size: 3.4 });
+        for (let i = 0; i < 10; i++) this.puff(e.x + (Math.random() - 0.5) * 2.6, 0.5 + Math.random() * 2.4, e.z, 'spark', 0.7);
+        sfx('sfx_freeze');
       }
       else if (e.e === 'rowhit') this.floats.push({ str: t('chainHit', { n: e.n }), col: '#ff8a96', x: s.x, y: 4, z: s.z, life: 1.1, big: 1 });   // 每日試煉：連續挨雷
       else if (e.e === 'strike') { this.strike = { lanes: e.lanes, life: 0.35 }; this.shake = 0.7; sfx('sfx_thunder'); }
@@ -711,6 +718,11 @@ export class View {
     const bob = Math.sin(this.time * 2.4) * 0.15;
     const p = this.proj(B.x, 0, B.z); if (!p) return;
     const a = B.tele ? 1 + 0.06 * Math.sin(this.time * 30) : 1;
+    if (B.open > 0 && s.phase === 'boss') {   // 首領破綻：腳下裂開的符陣
+      if (!this.tex.oring) this.tex.oring = Texture.from(openRing());
+      const rw = p[2] * 6.4 * (1 + Math.sin(this.time * 7) * 0.04);
+      this.sp(this.tex.oring, p[0], p[1] + p[2] * 0.15, rw, rw / 2.6, openAlpha(B.open, this.time));
+    }
     this.spr(B.sprite, p[0], p[1] - p[2] * (0.25 + bob), p[2] * 4.6 * a);
     if (this.xmas) this.xhat(B.sprite, p[0], p[1] - p[2] * (0.25 + bob), p[2] * 4.6 * a);
   }
@@ -806,7 +818,8 @@ export class View {
     const B = s.boss, w = Math.min(this.W * 0.7, 420 * this.dpr), h = 14 * this.dpr * this.ui, x = (this.W - w) / 2, y = 78 * this.dpr * this.ui;
     const g = this.gr();
     g.roundRect(x - 3, y - 3, w + 6, h + 6, h / 2 + 3).fill({ color: '#1e0a0a', alpha: 0.8 });
-    g.roundRect(x, y, Math.max(h, w * B.hp / B.hpMax), h, h / 2).fill({ color: '#ff4258' });
+    g.roundRect(x, y, Math.max(h, w * B.hp / B.hpMax), h, h / 2).fill({ color: B.open > 0 ? '#ffd24a' : '#ff4258' });
+    if (B.open > 0) g.roundRect(x - 3, y - 3, w + 6, h + 6, h / 2 + 3).stroke({ width: 2 * this.dpr, color: '#fff6d0' });   // 破綻中：血條變金、描亮邊
   }
 
   shot(b, blend) {

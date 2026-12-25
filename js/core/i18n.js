@@ -297,6 +297,7 @@ export const DICT = {
   td_ward: ['沿路多了人數結界，門檻較低、大獎多半是乘法；人不夠會被彈開。', '沿路多了人数结界，门槛较低、大奖多半是乘法；人不够会被弹开。', 'Squad barriers line the road. Lower bars, and the prize is usually a multiplier — but come up short and you bounce off.', '道に人数結界が並ぶ。条件は低めで大当たりはたいてい掛け算。足りないと弾かれる。'],
   xmasBoss: ['聖誕快樂！', '圣诞快乐！', 'Merry Christmas!', 'メリークリスマス！'],
   dailyBoss: ['試煉首領的落雷會追著隊伍打，連續挨雷越打越痛——看到紅區就換道。', '试炼首领的落雷会追着队伍打，连续挨雷越打越痛——看到红区就换道。', 'Trial bosses aim every strike at you, and back-to-back hits hurt more. Leave the red zone!', '試練のボスの落雷は隊を狙い続け、続けて受けるほど痛くなる。赤い範囲からすぐ離れよう。'],
+  bossOpen: ['破綻！傷害 +{p}%', '破绽！伤害 +{p}%', 'Opening! +{p}% damage', '隙あり！ダメージ +{p}%'],
   chainHit: ['連中 ×{n}！', '连中 ×{n}！', 'Chain hit ×{n}!', '連続被弾 ×{n}！'],
   dailyXmas: ['聖誕加碼：路上多了聖誕禮盒，打破加分身又得靈玉。', '圣诞加码：路上多了圣诞礼盒，打破加分身又得灵玉。', 'Yule bonus: gift boxes on the road give extra foxes and jade.', '聖誕ボーナス：道に置かれた贈り物を壊すと分身と霊玉が増える。'],
   r_boxes: ['聖誕禮盒', '圣诞礼盒', 'Gift boxes', '贈り物の箱'],

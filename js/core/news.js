@@ -360,6 +360,20 @@ export const NEWS = [
         '疾走録に「護身」を追加：シールドで衝突・落雷・結界のはじき返しを防ぐと数が貯まります。3／15／50 回で霊玉 40／100／200（無料）。今回の更新から数え始めます。'],
     },
   },
+  {
+    id: 29, date: '2026-12-26',
+    title: { 'zh-Hant': '首領破綻＋靈符不再疊在靈泉上', 'zh-Hans': '首领破绽＋灵符不再叠在灵泉上', en: 'Boss openings, and charms no longer sit on springs', ja: 'ボスの「隙」＋霊符が霊泉に重ならないように' },
+    body: {
+      'zh-Hant': ['首領破綻：首領的落雷瞄準你那條道時，在落下前閃開，首領腳下的符陣會裂開、血條變成金色，接下來 3 秒它受到的傷害 +30%。再閃過一道就重新計時；站著挨打不會有。',
+        '修正：每日試煉「泉湧」裡，護身靈符有時和靈泉落在同一點、圖案和提示疊在一起。現在會錯開到旁邊的道（聖誕福燈也一樣）。'],
+      'zh-Hans': ['首领破绽：首领的落雷瞄准你那条道时，在落下前闪开，首领脚下的符阵会裂开、血条变成金色，接下来 3 秒它受到的伤害 +30%。再闪过一道就重新计时；站着挨打不会有。',
+        '修正：每日试炼「泉涌」里，护身灵符有时和灵泉落在同一点、图案和提示叠在一起。现在会错开到旁边的道（圣诞福灯也一样）。'],
+      en: ["Boss openings: when a boss strike is aimed at your lane and you step out before it lands, the seal under the boss cracks, its health bar turns gold, and it takes +30% damage for 3 seconds. Dodge another aimed strike to restart the timer. Standing still and taking the hit gives nothing.",
+        'Fix: in the Spring Tide daily trial a Guardian Charm could land on the same spot as a spirit spring, so the art and the pickup text overlapped. Charms now move to a neighbouring lane (festival lanterns too).'],
+      ja: ['ボスの「隙」：ボスの落雷が自分のいる道を狙ったとき、落ちる前に避けるとボスの足元の陣が割れて体力バーが金色になり、3 秒間ボスへのダメージが +30% になります。もう一度避けると時間が延びます。立ったまま受けると発生しません。',
+        '修正：デイリー試練「泉湧」で、護身の霊符が霊泉と同じ場所に出て絵と表示が重なることがありました。隣の道にずれるようになりました（聖夜の福灯も同じです）。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);
