@@ -328,6 +328,24 @@ export const NEWS = [
         '修正：金睛の精怪を倒したときに霊玉の効果音が鳴るようになりました。効果音の読み込みに失敗しても、次に鳴らすときに読み込み直します。'],
     },
   },
+  {
+    id: 27, date: '2026-12-25',
+    title: { 'zh-Hant': '護身靈符＋試煉全場落雷修正', 'zh-Hans': '护身灵符＋试炼全场落雷修正', en: 'Guardian Charms, and a fix for trial full-field strikes', ja: '護身の霊符＋試練の全域落雷を修正' },
+    body: {
+      'zh-Hant': ['新機關「護身靈符」：第 5 關起每關路上浮著一枚符籙（第 14 關起兩枚），走過去撿到就多一層護盾，替隊伍擋下下一次撞擊或落雷。護盾最多疊兩層，滿了再撿改給靈玉。有護盾時隊伍外面會罩著一層青色光罩。',
+        '每日試煉修正：首領戰拖太久之後的全場落雷三條道都打、沒辦法閃，現在不再算進「連中」、也不會越打越痛（原本第四下必定全滅）。單道落雷的連中加重照舊。',
+        '首領開始全場落雷前，畫面上會先提示「首領狂怒！全場落雷」（一般關卡與每日試煉都有）。'],
+      'zh-Hans': ['新机关「护身灵符」：第 5 关起每关路上浮着一枚符箓（第 14 关起两枚），走过去捡到就多一层护盾，替队伍挡下下一次撞击或落雷。护盾最多叠两层，满了再捡改给灵玉。有护盾时队伍外面会罩着一层青色光罩。',
+        '每日试炼修正：首领战拖太久之后的全场落雷三条道都打、没办法闪，现在不再算进「连中」、也不会越打越痛（原本第四下必定全灭）。单道落雷的连中加重照旧。',
+        '首领开始全场落雷前，画面上会先提示「首领狂怒！全场落雷」（一般关卡与每日试炼都有）。'],
+      en: ['New on the road, Guardian Charms: from stage 5 a paper charm floats over one lane in every stage (two from stage 14). Walk through it to gain a shield that blocks the next collision or boss strike. Shields stack up to two, and a charm picked up at the cap gives jade instead. A pale blue dome surrounds your squad while a shield is up.',
+        'Daily Trial fix: when a boss fight drags on, the full-field strikes hit all three lanes and cannot be dodged. They no longer count as back-to-back hits and no longer grow stronger (the fourth one used to wipe the squad every time). Single-lane strikes still stack as before.',
+        'A warning, "Enraged! All lanes!", now appears before a boss starts its full-field strikes, in regular stages and the Daily Trial.'],
+      ja: ['新ギミック「護身の霊符」：ステージ 5 から、各ステージの道に護符が 1 枚浮かびます（ステージ 14 からは 2 枚）。通り抜けて拾うとシールドが 1 枚増え、次の衝突や落雷を 1 回防ぎます。シールドは 2 枚まで重なり、上限で拾うと代わりに霊玉がもらえます。シールドがある間は隊のまわりに青い光のドームが出ます。',
+        'デイリー試練の修正：ボス戦が長引いたあとの全域落雷は 3 レーンすべてに落ちて避けられないため、「連続被弾」に数えず、威力も上がらないようにしました（これまでは 4 発目で必ず全滅していました）。単レーン落雷の連続被弾はこれまでどおりです。',
+        'ボスが全域落雷を始める前に「ボス激怒！全域落雷」と表示されるようになりました（通常ステージとデイリー試練の両方）。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

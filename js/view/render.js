@@ -10,6 +10,7 @@ import { springPool, springBeam, springWake } from './spring.js';
 import { demonOrb, snowOrb } from './orb.js';
 import { galeFrame, galeMark, GALE_FRAMES } from './gale.js';
 import { fatePanel, fateSeal } from './fate.js';
+import { charmTalisman, charmGlow, shieldDome, shieldRing } from './charm.js';
 
 const PAL = {
   meadow:  { sky: ['#6fbdf5', '#dff4ff'], haze: '#d9f0dc', road: '#e9d8a8', orb: '#fff7c9', hill: '#7fb98a' },
@@ -299,6 +300,13 @@ export class View {
         for (let i = 0; i < 6; i++) this.puff(e.x + (Math.random() - 0.5) * 1.4, 1 + Math.random(), e.z + 3, i % 2 ? 'jade' : 'spark', 0.6);   // 在隊伍前方一點，不要貼著鏡頭
         sfx('sfx_bloom');
       }
+      else if (e.e === 'charm') {   // 護身靈符（第 27 輪）：撿到護盾 +1（滿了給靈玉）
+        this.floats.push({ str: t(e.full ? 'charmJade' : 'charmGet', { n: e.n }), col: e.full ? '#ffd24a' : '#9fe8ff', x: e.x, y: 2.6, z: e.z + 6, life: 1.2, big: 1 });
+        this.fx.push({ k: 'ring', x: s.x, y: 0.9, z: s.z, life: 0.5, t0: 0.5, size: 5.5 });
+        for (let i = 0; i < 8; i++) this.puff(e.x + (Math.random() - 0.5) * 1.4, 0.8 + Math.random() * 1.4, e.z + 3, i % 2 ? 'spark' : 'fx_snow', 0.6);
+        sfx(e.full ? 'sfx_coin' : 'sfx_bloom');
+      }
+      else if (e.e === 'rage') { this.floats.push({ str: t('mv_rage'), col: '#ff8a96', x: 0, y: 5.4, z: s.boss.z, life: 2, big: 1 }); this.shake = Math.max(this.shake, 0.4); sfx('sfx_boss'); }   // 拖太久：全場落雷前提示一次（反饋 #176）
       else if (e.e === 'jade') sfx('sfx_coin');
       else if (e.e === 'shot') sfx(SHOT_SFX[e.w] || 'sfx_shot');
       else if (e.e === 'boss') sfx('sfx_boss');
@@ -371,12 +379,14 @@ export class View {
       else if (e.k === 'orb') { if (!e.dead && s.phase === 'boss') this.unitItem(e, 13, 1.4); }
       else if (e.k === 'gale') { if (!e.dead && s.phase === 'boss') this.unitItem(e, 14, 1.6); }
       else if (e.k === 'spring') { if (!e.got) this.item(e.z, 12, e); }
+      else if (e.k === 'charm') { if (!e.got) this.unitItem(e, 15, 0.9); }
     }
     if (s.phase !== 'win') {
       const p = this.proj(s.boss.x, 0, s.boss.z);
       if (p) { this.shadow(p[0], p[1] + p[2] * 0.2, p[2] * 1.4); this.item(s.boss.z, 6, null); }
     }
     this.squad(s, dt);
+    if (s.shield > 0 && s.phase !== 'lose') this.item(s.z - 8, 16, null);   // 護盾光罩：畫在隊伍前面
     for (const b of s.shots) { if (SHOT_ROT[b.w] || b.w === 'quake' || b.w === 'petal') this.item(b.z, 9, b); else this.add[this.nadd++] = b; }
     for (const f of this.fx) { if (f.k === 'p') this.item(f.z, 10, f); else this.add[this.nadd++] = f; }
 
@@ -391,6 +401,7 @@ export class View {
       this.A(1);
     }
     this.furyRing(s);
+    this.shieldRing(s);
     const ord = this.order; ord.length = this.nItems;
     for (let i = 0; i < this.nItems; i++) ord[i] = this.pool[i];
     ord.sort(byFar);
@@ -481,6 +492,22 @@ export class View {
         this.A(fade); this.blit(this.dyn.c, fp, p[0], p[1], k * 0.83, 1, 0);
         this.A(fade * (0.5 + 0.25 * Math.sin(this.time * 3 + e.z))); this.C('lighter'); this.blit(this.dyn.c, fb, p[0], p[1], k * (e.flow ? 2.2 : 1.8), 0, 0); this.C('source-over');
         this.A(fade); if (k > 6) this.text('+' + e.gift, p[0], p[1] - k * 1.05, k * 0.5, e.flow ? '#fff4cf' : '#e9fff6', e.flow ? 'rgba(120,70,10,.9)' : 'rgba(10,90,80,.9)');
+        this.A(1);
+        break;
+      }
+      case 15: {   // 護身靈符（第 27 輪）：浮在半空的符籙＋青光
+        const e = it.e, k = it.s, bob = Math.sin(this.time * 2.6 + e.z) * 0.14;
+        const p = this.proj(e.x, 0.7 + bob, e.z); if (!p) break;
+        const C = this.charmArt();
+        this.A(0.6 + 0.25 * Math.sin(this.time * 4 + e.z)); this.C('lighter'); this.blit(this.dyn.c, C[1], p[0], p[1] - k * 1.15, k * 3.4, 1, 0); this.C('source-over'); this.A(1);
+        this.blit(this.dyn.c, C[0], p[0], p[1], k * 2.3, 0, Math.sin(this.time * 1.9 + e.z) * 0.1);
+        break;
+      }
+      case 16: {   // 護盾光罩：罩住隊伍，兩層護盾外面再一圈
+        const p = this.proj(s.x, 0, s.z - 0.2); if (!p) break;
+        const C = this.charmArt(), w = p[2] * (1.9 + squadR(s.count) * 1.9) * (1 + Math.sin(this.time * 3) * 0.025);
+        this.A(0.5 + 0.08 * Math.sin(this.time * 4)); this.blit(this.dyn.c, C[2], p[0], p[1] + w * 0.03, w * 0.8, 0, 0);
+        if (s.shield > 1) { this.A(0.34); this.blit(this.dyn.c, C[2], p[0], p[1] + w * 0.035, w * 0.8 * 1.13, 0, 0); }
         this.A(1);
         break;
       }
@@ -828,6 +855,17 @@ export class View {
         const it = this.item(s.z - 0.5, 8, null); it.x = p[0]; it.y = p[1] - p[2] * hop; it.s = p[2] * 1.75; it.b = 'hero_' + hero.id;
       }
     }
+  }
+  charmArt() {
+    if (!this.charmC) this.charmC = [charmTalisman(), charmGlow(), shieldDome(), shieldRing()];
+    const C = this.charmC; return ['charm', 'chglow', 'shdome', 'shring'].map((id, i) => this.dyn.get(id, C[i].width, C[i].height, g => g.drawImage(C[i], 0, 0)));
+  }
+  /** 護盾腳下的符環（有護盾時常亮） */
+  shieldRing(s) {
+    if (!(s.shield > 0) || s.phase === 'lose') return;
+    const p = this.proj(s.x, 0, s.z - 0.2); if (!p) return;
+    const w = p[2] * (1.9 + squadR(s.count) * 1.9) * 1.08;
+    this.A(0.85); this.blit(this.dyn.c, this.charmArt()[3], p[0], p[1], w / 3, 1, 0); this.A(1);
   }
   /** 金睛加持：隊伍腳下的符陣（沿用精怪符陣，最後 1.5 秒閃爍） */
   furyRing(s) {

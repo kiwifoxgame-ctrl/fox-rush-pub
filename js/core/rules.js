@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 18;
+export const SIM_VER = 19;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -32,6 +32,9 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flow
 // 流泉（第 14 輪）：第 flow 關起，第二汪（第 5 段）在三條道間左右流動，分身多 flowK 倍；x 只看和隊伍的距離 d（規則、機器人、畫面共用）
 // 機緣門（第 16 輪）：第 6 關起每關一道、第 12 關起兩道門藏住數字；好門加成，壞門照舊
 // 半掩門（第 17 輪）：第 12 關起的第二道機緣門露出符號（＋／×／−／÷）只藏數字（g.half）；加成照舊、不多抽亂數
+// 護身靈符（第 27 輪）：第 from 關起每關一枚（第 two 關起兩枚）浮在第 6、10 段中間某條道上，走過去撿到 = 護盾 +1（擋掉下一次損失，最多疊 max 層；滿了改給靈玉）。
+// 用另一條亂數，關卡排法與 est 不變；機器人會去撿
+export const CHARM = { from: 5, two: 14, segs: [6, 10], max: 2, jade: 6 };
 export const FATE = { from: 6, two: 12, add: 1.6 };
 // 金睛精怪（第 18 輪）：第 7 關起每關兩隻（第 15 關起三隻）異獸血較厚、打倒給大量靈玉；用另一條亂數挑，關卡排法與 est 不變
 export const ELITE = { from: 7, more: 15, hp: 1.8, jade: 5, size: 1.3, call: 10, callJade: 0.4, fury: 1.3, furyT: 6, ward: 9, wardK: 0.6, shock: 0.35 };   // fury：打倒精怪後 furyT 秒火力 ×fury（金睛加持，第 20 輪）
@@ -261,6 +264,11 @@ export function genLevel(level, opt = {}) {
     if (flow) { e.flow = true; e.ph = (level * 1.7 + 0.6) % (Math.PI * 2); e.x = flowX(e, e.z); }
     ents.push(e);
   });
+  // 護身靈符：再一條亂數
+  if (level >= CHARM.from) {
+    const rc = rng32(level * 86028121 + 41);
+    CHARM.segs.slice(0, level >= CHARM.two ? 2 : 1).forEach(i => { if (i < segs) ents.push({ k: 'charm', z: 30 + i * SEG + SEG / 2, x: -2 + Math.floor(rc() * 3) * 2, v: CHARM.jade + level, got: false }); });
+  }
   // 機緣門：再一條亂數挑門（關卡排法、est 都不變）。同排一定留一道看得見的好門
   if (level >= FATE.from) {
     const rf = rng32(level * 49979687 + 3 + (opt.seed || 0));
@@ -495,16 +503,18 @@ function stepBoss(s) {
       const { lanes, aim } = B.tele.parts.shift();
       s.events.push({ e: 'strike', lanes });
       // 每日試煉（第 26 輪，反饋 #172）：連續挨雷越打越痛（每連中一道 +TRIAL_ROW），閃過一道就歸零；一般關卡不變
-      const hit = lanes.includes(laneOf(s.x)), row = s.trial ? B.row || 0 : 0;
+      // 第 27 輪（反饋 #176）：拖太久的全場落雷躲不掉，不算連中、也不加重（連中數照舊留著，不歸零）
+      const all = lanes.length === 3, hit = lanes.includes(laneOf(s.x)), row = s.trial && !all ? B.row || 0 : 0;
       if (hit) lose(s, Math.max(2, s.count * Math.min(1, (B.tele.move ? 0.2 : 0.25) * (1 + TRIAL_ROW * row))) * s.guard, 'boss');
       if (hit && row && s.phase !== 'lose') s.events.push({ e: 'rowhit', n: row + 1 });
-      if (s.trial) B.row = hit ? row + 1 : 0;
+      if (s.trial && !all) B.row = hit ? row + 1 : 0;
       if (aim && !hit) { s.dodges = (s.dodges || 0) + 1; s.events.push({ e: 'dodge' }); }   // 落雷瞄準時在那條道、落下時已經閃開（疾行錄「避雷」）
       if (!B.tele.parts.length) B.tele = null;
     }
   } else if (B.t >= B.next) {
     B.n++;
     const rage = B.t > MOVE.rage;                       // 拖太久：全場都打，保證會結束
+    if (rage && !B.raged) { B.raged = true; s.events.push({ e: 'rage' }); }   // 第一次全場落雷前提示一次（第 27 輪，反饋 #176）
     const r = rng32(s.level * 131 + B.n * 17)();
     const move = rage ? null : bossMove(s.level, B.n);
     const wait = Math.max(1.7, 2.7 - s.level * 0.04);
@@ -630,6 +640,13 @@ export function step(s, targetX) {
         e.got = true; s.count += e.gift; s.springs = (s.springs || 0) + 1; if (e.flow) s.flowGot = (s.flowGot || 0) + 1;
         s.events.push({ e: 'spring', x: e.x, z: e.z, n: e.gift, flow: !!e.flow });
       }
+    } else if (e.k === 'charm') {
+      if (!e.got && Math.abs(e.z - s.z) < 0.9 && Math.abs(e.x - s.x) < 0.75 + R * 0.4) {
+        e.got = true; s.charms = (s.charms || 0) + 1;
+        const full = s.shield >= CHARM.max;   // 護盾滿了：改給靈玉
+        if (full) s.jade += Math.max(1, Math.round(e.v * s.jadeMul)); else s.shield++;
+        s.events.push({ e: 'charm', x: e.x, z: e.z, full, n: full ? Math.max(1, Math.round(e.v * s.jadeMul)) : s.shield });
+      }
     } else if (e.k === 'jade') {
       if (!e.got && Math.abs(e.z - s.z) < 0.8 && Math.abs(e.x - s.x) < R + 0.6 + s.magnet) {
         e.got = true;
@@ -681,7 +698,7 @@ export function botTarget(s) {
     }
     return B.x;
   }
-  let gate = null, foe = null, rock = null, jade = null, urn = null, spring = null;
+  let gate = null, foe = null, rock = null, jade = null, urn = null, spring = null, charm = null;
   for (let i = s.head; i < s.ents.length; i++) {
     const e = s.ents[i], d = e.z - s.z;
     if (d < -0.5) continue;
@@ -692,13 +709,14 @@ export function botTarget(s) {
     else if (e.k === 'rock' && !e.hit && d < 9 && (!rock || Math.abs(e.x - s.x) < Math.abs(rock.x - s.x)) && (!rock || e.z === rock.z)) rock = e;
     else if (e.k === 'jade' && !e.got && !jade) jade = e;
     else if (e.k === 'spring' && !e.got && !spring) spring = e;
+    else if (e.k === 'charm' && !e.got && !charm) charm = e;
   }
   if (rock) {
     const blocked = s.ents.filter(e => e.k === 'rock' && e.z === rock.z).map(e => laneOf(e.x));
     const free = [0, 1, 2].filter(i => !blocked.includes(i));
     if (free.length) return laneX(free.reduce((a, b) => (Math.abs(laneX(b) - s.x) < Math.abs(laneX(a) - s.x) ? b : a)));
   }
-  const first = [gate, foe, urn, spring, jade].filter(Boolean).sort((a, b) => a.z - b.z)[0];
+  const first = [gate, foe, urn, spring, charm, jade].filter(Boolean).sort((a, b) => a.z - b.z)[0];
   if (gate && (first === gate || gate.z - s.z < 7)) {
     let best = null, bv = -1;
     for (const g of gate.gates) {
