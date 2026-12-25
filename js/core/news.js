@@ -296,6 +296,20 @@ export const NEWS = [
         '修正：ログアウト後に同じ端末で別のメールでログインしても、前のアカウントの進行が新しいアカウントに混ざらなくなりました。前の進行は別に保管され、元のアカウントでログインし直すと戻ります。'],
     },
   },
+  {
+    id: 25, date: '2026-12-25',
+    title: { 'zh-Hant': '疾行錄「餘震」與泉湧試煉調整', 'zh-Hans': '疾行录「余震」与泉涌试炼调整', en: 'Chronicle: Aftershock, and a tougher Spring Tide', ja: '疾走録「余震」と湧き泉の試練の調整' },
+    body: {
+      'zh-Hant': ['疾行錄新增「餘震」：用破陣餘震震倒異獸就會累積，三階各領靈玉 40／100／200（免費）。第 9 關起路上才有金睛護陣。',
+        '每日試煉「泉湧」：異獸更耐打，首領也變硬了。原本站在同一條道不動也常能過，現在要動起來接靈泉、挑好門。當天首次通過的靈玉 +150 不變。'],
+      'zh-Hans': ['疾行录新增「余震」：用破阵余震震倒异兽就会累积，三阶各领灵玉 40／100／200（免费）。第 9 关起路上才有金睛护阵。',
+        '每日试炼「泉涌」：异兽更耐打，首领也变硬了。原本站在同一条道不动也常能过，现在要动起来接灵泉、挑好门。当天首次通过的灵玉 +150 不变。'],
+      en: ['New Chronicle entry, Aftershock: beasts felled by a ward aftershock now add up, with 40 / 100 / 200 jade across three tiers (free). Golden wards appear on the road from stage 9.',
+        'Daily Trial, Spring Tide: beasts are sturdier and the boss is tougher too. Standing in one lane used to be enough quite often. Now you need to move, catch the springs and pick good gates. The +150 jade for the first clear of the day is unchanged.'],
+      ja: ['疾走録に「余震」を追加：陣崩しの余震で異獣を倒すと数が貯まり、3 段階で霊玉 40／100／200 を受け取れます（無料）。金睛の護陣はステージ 9 から道に現れます。',
+        'デイリー試練「湧き泉」：異獣がさらに打たれ強くなり、ボスも硬くなりました。これまでは同じレーンに立ったままでも通れることが多かったため、動いて霊泉を取り、良い門を選ぶ必要があります。その日の初クリアの霊玉 +150 は変わりません。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

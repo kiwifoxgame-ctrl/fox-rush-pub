@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 16;
+export const SIM_VER = 17;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -48,10 +48,10 @@ export const flowX = (e, d) => 2 * Math.sin(e.ph + d * SPRING.flowW);
 export const BOSS_MOVES = ['orb', 'call', 'gale', 'sweep'];   // 照 (關卡−1)%4 取：4 連環雷、5 妖珠、6 喚妖群、7 旋風
 export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbHp: 0.05, orbLoss: 0.18, rage: 24, callHp: 0.03, callPow: 0.08, callRow: 2.4, galeAt: 7.5, galeSlide: 3, galeLoss: 0.16 };
 // 每日試煉（第 9 輪）的規則，只在 createRun(level, { trial }) 時生效，一般關卡完全不變：
-// horde 獸潮＝每群異獸後面再跟一群；swift 疾風＝跑得更快、靈玉更多；tide 泉湧＝每段都有靈泉但異獸更硬；lone 孤膽＝分身少、武器高級，異獸與首領較硬（第 23 輪，反饋 #118：原本站著不動也常能過）；vault 寶庫＝滿路寶甕靈玉、首領更硬；
+// horde 獸潮＝每群異獸後面再跟一群；swift 疾風＝跑得更快、靈玉更多；tide 泉湧＝每段都有靈泉但異獸與首領更硬（第 25 輪：hp 1.3→1.5、首領 ×1.3；原本站定一條道第 6–10 關有五成勝率）；lone 孤膽＝分身少、武器高級，異獸與首領較硬（第 23 輪，反饋 #118：原本站著不動也常能過）；vault 寶庫＝滿路寶甕靈玉、首領更硬；
 // ward 結界陣（第 12 輪）＝岩石／寶甕那段改成人數結界、武器段也一律是結界，大獎多半是乘法、門檻略低（need 倍率）
 export const TRIALS = ['horde', 'swift', 'tide', 'lone', 'vault', 'ward'];
-export const TRIAL = { horde: { extra: 0.4 }, swift: { spd: 1.3, jade: 1.3 }, tide: { hp: 1.3 }, lone: { start: 0.4, wlv: 3, hp: 1.4, boss: 1.3 }, vault: { boss: 1.3 }, ward: { need: 0.85, mul: 0.75 } };
+export const TRIAL = { horde: { extra: 0.4 }, swift: { spd: 1.3, jade: 1.3 }, tide: { hp: 1.5, boss: 1.3 }, lone: { start: 0.4, wlv: 3, hp: 1.4, boss: 1.3 }, vault: { boss: 1.3 }, ward: { need: 0.85, mul: 0.75 } };
 // 聖誕禮盒：聖誕祭期間的每日試煉，每隔一段路旁多一盒（打破加分身＋靈玉）
 export const GIFTBOX = { hp: 0.3, k: 0.08, jade: 5 };
 /** 這隻首領第 n 次出手用哪一招（null = 普通落雷） */
@@ -294,7 +294,7 @@ export function genLevel(level, opt = {}) {
     ents.push({ k: 'urn', box: true, z: B.z, x: -2 + Math.floor(rb() * 3) * 2, hp, hpMax: hp, gift: Math.max(1, Math.round(B.est * GIFTBOX.k)), v: GIFTBOX.jade + Math.floor(level / 3), r: 0.6, dead: false });
   }
   const length = z + 10;
-  const bossHp = Math.pow(est, 0.85) * 3.33 * wMul(estW) * H * (7 + Math.min(level, 40) * 0.2) * (T === 'vault' ? TRIAL.vault.boss : T === 'lone' ? TRIAL.lone.boss : 1);
+  const bossHp = Math.pow(est, 0.85) * 3.33 * wMul(estW) * H * (7 + Math.min(level, 40) * 0.2) * (TRIAL[T]?.boss || 1);
   ents.sort((a, b) => a.z - b.z);
   return { level, theme, ents, length, est, boss: { hp: bossHp, sprite: bossSprite(level) } };
 }
