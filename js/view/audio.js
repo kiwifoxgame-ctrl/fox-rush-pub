@@ -14,7 +14,12 @@ export class Sound {
     if (now - (this.last[name] || 0) < (GAP[name] || 0.03)) return;
     this.last[name] = now;
     const pool = this.pool[name] || (this.pool[name] = { list: [], i: 0 });
-    if (pool.list.length < 4) pool.list.push(new Audio(`audio/${name}.mp3`));
+    if (pool.list.length < 4) {
+      const n = new Audio(`audio/${name}.mp3`);
+      // 下載失敗（斷線、被中斷）的不留在池子裡，下次要放時重新下載（反饋 #164：原本失敗一次整場都沒聲音）
+      n.addEventListener('error', () => { const i = pool.list.indexOf(n); if (i >= 0) pool.list.splice(i, 1); }, { once: true });
+      pool.list.push(n);
+    }
     const a = pool.list[pool.i++ % pool.list.length];
     a.volume = (VOL[name] ?? 0.6) * this.soundVol;
     try { a.currentTime = 0; a.play().catch(() => {}); } catch { /* 還沒載好就算了 */ }

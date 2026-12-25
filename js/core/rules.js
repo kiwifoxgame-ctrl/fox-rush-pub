@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 17;
+export const SIM_VER = 18;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -50,6 +50,7 @@ export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbH
 // 每日試煉（第 9 輪）的規則，只在 createRun(level, { trial }) 時生效，一般關卡完全不變：
 // horde 獸潮＝每群異獸後面再跟一群；swift 疾風＝跑得更快、靈玉更多；tide 泉湧＝每段都有靈泉但異獸與首領更硬（第 25 輪：hp 1.3→1.5、首領 ×1.3；原本站定一條道第 6–10 關有五成勝率）；lone 孤膽＝分身少、武器高級，異獸與首領較硬（第 23 輪，反饋 #118：原本站著不動也常能過）；vault 寶庫＝滿路寶甕靈玉、首領更硬；
 // ward 結界陣（第 12 輪）＝岩石／寶甕那段改成人數結界、武器段也一律是結界，大獎多半是乘法、門檻略低（need 倍率）
+export const TRIAL_ROW = 1;   // 每日試煉：首領落雷連續命中時，每連中一道損失比例多一倍基數（25% → 50% → 75%…），閃過一道歸零（第 26 輪，反饋 #172）
 export const TRIALS = ['horde', 'swift', 'tide', 'lone', 'vault', 'ward'];
 export const TRIAL = { horde: { extra: 0.4 }, swift: { spd: 1.3, jade: 1.3 }, tide: { hp: 1.5, boss: 1.3 }, lone: { start: 0.4, wlv: 3, hp: 1.4, boss: 1.3 }, vault: { boss: 1.3 }, ward: { need: 0.85, mul: 0.75 } };
 // 聖誕禮盒：聖誕祭期間的每日試煉，每隔一段路旁多一盒（打破加分身＋靈玉）
@@ -491,9 +492,14 @@ function stepBoss(s) {
     // parts：還沒落下的雷，照時間先後；普通落雷只有一段，連環雷三段
     for (const p of B.tele.parts) p.t -= DT;
     while (B.tele && B.tele.parts[0].t <= 0) {
-      const { lanes } = B.tele.parts.shift();
+      const { lanes, aim } = B.tele.parts.shift();
       s.events.push({ e: 'strike', lanes });
-      if (lanes.includes(laneOf(s.x))) lose(s, Math.max(2, s.count * (B.tele.move ? 0.2 : 0.25)) * s.guard, 'boss');
+      // 每日試煉（第 26 輪，反饋 #172）：連續挨雷越打越痛（每連中一道 +TRIAL_ROW），閃過一道就歸零；一般關卡不變
+      const hit = lanes.includes(laneOf(s.x)), row = s.trial ? B.row || 0 : 0;
+      if (hit) lose(s, Math.max(2, s.count * Math.min(1, (B.tele.move ? 0.2 : 0.25) * (1 + TRIAL_ROW * row))) * s.guard, 'boss');
+      if (hit && row && s.phase !== 'lose') s.events.push({ e: 'rowhit', n: row + 1 });
+      if (s.trial) B.row = hit ? row + 1 : 0;
+      if (aim && !hit) { s.dodges = (s.dodges || 0) + 1; s.events.push({ e: 'dodge' }); }   // 落雷瞄準時在那條道、落下時已經閃開（疾行錄「避雷」）
       if (!B.tele.parts.length) B.tele = null;
     }
   } else if (B.t >= B.next) {
@@ -505,7 +511,7 @@ function stepBoss(s) {
     if (move === 'sweep') {
       // 從離玩家近的那一側開始掃：退到遠的一側，等前面落完再換回來
       const order = s.x <= 0 ? [0, 1, 2] : [2, 1, 0];
-      B.tele = { move, parts: order.map((l, i) => ({ lanes: [l], t: 1.1 + i * MOVE.gap, t0: 1.1 + i * MOVE.gap })) };
+      B.tele = { move, parts: order.map((l, i) => ({ lanes: [l], aim: l === laneOf(s.x), t: 1.1 + i * MOVE.gap, t0: 1.1 + i * MOVE.gap })) };
       B.next = B.t + wait + 2 * MOVE.gap;
       s.events.push({ e: 'move', move, x: B.x, z: B.z }, { e: 'tele', lanes: order });
       return;
@@ -551,8 +557,8 @@ function stepBoss(s) {
     let lanes;
     if (rage) lanes = [0, 1, 2];
     else if (s.level >= 5 && B.n % 4 === 0) { const safe = Math.floor(r * 3); lanes = [0, 1, 2].filter(i => i !== safe); }
-    else lanes = [B.n % 2 ? laneOf(s.x) : Math.floor(r * 3)];
-    B.tele = { move: null, parts: [{ lanes, t: 1.1, t0: 1.1 }] };
+    else lanes = [B.n % 2 || s.trial ? laneOf(s.x) : Math.floor(r * 3)];   // 每日試煉（第 26 輪，反饋 #172）：單道落雷每一道都瞄準隊伍所在的道，站著不動會一直挨打
+    B.tele = { move: null, parts: [{ lanes, aim: !rage && lanes.includes(laneOf(s.x)), t: 1.1, t0: 1.1 }] };
     B.next = B.t + wait;
     s.events.push({ e: 'tele', lanes });
   }

@@ -138,7 +138,7 @@ function refreshDaily() {
 function showDaily() {
   const d = today(), ready = dailyReady(save, d.day);
   openModal(`<h2>${t('daily')}</h2><div class="dban"><img src="img/${XMAS_ON ? 'daily_xmas' : 'daily'}.jpg" alt=""><b>${t('tr_' + d.mod)}</b></div>
-    <p class="drule">${t('td_' + d.mod)}</p>${XMAS_ON ? `<p class="drule yule">${t('dailyXmas')}</p>` : ''}
+    <p class="drule">${t('td_' + d.mod)}</p><p class="drule dboss">${t('dailyBoss')}</p>${XMAS_ON ? `<p class="drule yule">${t('dailyXmas')}</p>` : ''}
     <div class="rrow"><span>${t('level', { n: dailyLevel(save) })}</span><b>${t('th_' + d.theme)}</b></div>
     <div class="rrow"><span>${t('dailyPrize')}</span><b>${ready ? price('+' + DAILY.jade) : t('dailyDone')}</b></div>
     <p class="note dnote">${t('dailyIntro')}</p>

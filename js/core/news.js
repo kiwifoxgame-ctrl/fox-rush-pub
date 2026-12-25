@@ -310,6 +310,24 @@ export const NEWS = [
         'デイリー試練「湧き泉」：異獣がさらに打たれ強くなり、ボスも硬くなりました。これまでは同じレーンに立ったままでも通れることが多かったため、動いて霊泉を取り、良い門を選ぶ必要があります。その日の初クリアの霊玉 +150 は変わりません。'],
     },
   },
+  {
+    id: 26, date: '2026-12-25',
+    title: { 'zh-Hant': '試煉首領盯人落雷＋疾行錄「避雷」', 'zh-Hans': '试炼首领盯人落雷＋疾行录「避雷」', en: 'Trial bosses take aim, and Chronicle: Thunder Dodger', ja: '試練のボスが狙い撃ち＋疾走録「雷よけ」' },
+    body: {
+      'zh-Hant': ['每日試煉：首領的單道落雷現在每一道都瞄準你的隊伍，連續挨雷越打越痛（第二道起損失加倍、再加倍），閃過一道就歸零。原本站在同一條道不動也常能過關，現在看到紅區就要換道。一般關卡不變，當天首次通過的靈玉 +150 不變。',
+        '疾行錄新增「避雷」：首領落雷瞄準你那條道、落下前閃開就會累積，三階各領靈玉 40／100／200（免費）。',
+        '修正：打倒金睛精怪時補上靈玉音效；音效下載失敗後會在下次播放時重新下載，不會整場沒聲音。'],
+      'zh-Hans': ['每日试炼：首领的单道落雷现在每一道都瞄准你的队伍，连续挨雷越打越痛（第二道起损失加倍、再加倍），闪过一道就归零。原本站在同一条道不动也常能过关，现在看到红区就要换道。一般关卡不变，当天首次通过的灵玉 +150 不变。',
+        '疾行录新增「避雷」：首领落雷瞄准你那条道、落下前闪开就会累积，三阶各领灵玉 40／100／200（免费）。',
+        '修正：打倒金睛精怪时补上灵玉音效；音效下载失败后会在下次播放时重新下载，不会整场没声音。'],
+      en: ['Daily Trial: every single-lane boss strike now aims at your squad, and back-to-back hits hurt more each time (double on the second, triple on the third). Dodging one resets it. Standing in one lane used to be enough quite often. Now you have to leave the red zone. Regular stages are unchanged, and so is the +150 jade for the first clear of the day.',
+        'New Chronicle entry, Thunder Dodger: step out of a boss strike that was aimed at your lane before it lands. 40 / 100 / 200 jade across three tiers (free).',
+        'Fixed: the jade sound now plays when a golden-eyed elite falls. A sound that failed to download is fetched again the next time it plays, instead of staying silent for the whole session.'],
+      ja: ['デイリー試練：ボスの単レーン落雷が毎回あなたの隊を狙うようになり、続けて受けるほど痛くなります（2 発目は 2 倍、3 発目は 3 倍）。1 発かわせば元に戻ります。これまでは同じレーンに立ったままでも通れることが多かったため、赤い範囲を見たらレーンを変えましょう。通常ステージは変わらず、その日の初クリアの霊玉 +150 もそのままです。',
+        '疾走録に「雷よけ」を追加：自分のレーンを狙った落雷を、落ちる前にかわすと数が貯まります。3 段階で霊玉 40／100／200（無料）。',
+        '修正：金睛の精怪を倒したときに霊玉の効果音が鳴るようになりました。効果音の読み込みに失敗しても、次に鳴らすときに読み込み直します。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

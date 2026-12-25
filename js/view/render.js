@@ -261,7 +261,7 @@ export class View {
         this.fx.push({ k: 'burst', x: e.x, y: 0.8, z: e.z, life: 0.3, t0: 0.3, size: e.elite ? 3.2 : 2 }); sfx('sfx_kill');
         if (e.elite) {   // 金睛精怪：金火花＋靈玉飄字
           for (let i = 0; i < 10; i++) this.puff(e.x + (Math.random() - 0.5) * 1.2, 1 + Math.random() * 1.5, e.z, i % 3 ? 'spark' : (this.xmas ? 'fx_snow' : 'spark'), 0.8);
-          this.floats.push({ str: t('eliteKill', { n: e.jade }), col: '#ffd24a', x: e.x, y: this.floats.reduce((y, f) => (f.ek && f.life > 0.3 ? Math.max(y, f.y + 1.1) : y), 2.8), z: e.z, life: 1.2, ek: 1 });   // 同時打倒兩隻：飄字往上錯開，不疊字 sfx('sfx_coin');
+          this.floats.push({ str: t('eliteKill', { n: e.jade }), col: '#ffd24a', x: e.x, y: this.floats.reduce((y, f) => (f.ek && f.life > 0.3 ? Math.max(y, f.y + 1.1) : y), 2.8), z: e.z, life: 1.2, ek: 1 }); sfx('sfx_coin');   // 同時打倒兩隻：飄字往上錯開，不疊字
         }
       }
       else if (e.e === 'boom') this.fx.push({ k: 'ring', x: e.x, y: 0.2, z: e.z, life: 0.35, t0: 0.35, size: 3.4 });
@@ -315,6 +315,7 @@ export class View {
         for (let i = 0; i < 12; i++) this.puff(e.x, 0.9, e.z, this.xmas ? 'fx_snow' : 'fx_ember', 0.6);
         this.floats.push({ str: t('orbJade', { n: e.jade }), col: '#ffe08a', x: e.x, y: 2, z: e.z, life: 0.9 }); sfx('sfx_kill');
       }
+      else if (e.e === 'rowhit') this.floats.push({ str: t('chainHit', { n: e.n }), col: '#ff8a96', x: s.x, y: 4, z: s.z, life: 1.1, big: 1 });   // 每日試煉：連續挨雷
       else if (e.e === 'strike') { this.strike = { lanes: e.lanes, life: 0.35 }; this.shake = 0.7; sfx('sfx_thunder'); }
       else if (e.e === 'bossdie') { for (let i = 0; i < 5; i++) this.fx.push({ k: 'burst', x: e.x + (Math.random() - 0.5) * 3, y: 1 + Math.random() * 3, z: e.z, life: 0.5 + i * 0.1, t0: 0.5 + i * 0.1, size: 4 }); if (this.xmas) this.giftRain(e); sfx('sfx_clear'); }
     }
