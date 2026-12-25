@@ -545,14 +545,16 @@ async function startRun(level, daily = null) {
   $('banner').classList.add('hidden');
   const hint = $('hint'); hint.textContent = daily ? t('td_' + daily.mod) : t('hint'); hint.classList.toggle('hidden', !daily && save.tut && level > 1);
   snd.play('bgm_battle');
-  hud();
+  hudSh = -1; hud();
 }
-let hudKey = '', hudFu = 0;
+let hudKey = '', hudFu = 0, hudSh = -1;
 function hud() {
   const k = run.jade + '|' + run.wpn + run.wlv + '|' + getLang();
   if (k !== hudKey) { hudKey = k; $('hudJade').textContent = run.jade; $('hudWpn').textContent = `${t('w_' + run.wpn)} ${run.wlv >= MAX_WLV ? t('awakenTag') : t('lv', { n: run.wlv })}`; }
   const fu = run.fury > 0 ? Math.ceil(run.fury) : 0;   // 金睛加持剩幾秒
   if (fu !== hudFu) { hudFu = fu; const c = $('hudFury'); c.classList.toggle('hidden', !fu); if (fu) c.textContent = t('furyTag', { n: fu, p: Math.round((ELITE.fury - 1) * 100) }); }
+  const sh = run.phase === 'lose' ? 0 : run.shield | 0;   // 護盾層數（第 28 輪）
+  if (sh !== hudSh) { hudSh = sh; const c = $('hudShield'); c.classList.toggle('hidden', !sh); if (sh) c.textContent = t('shieldTag', { n: sh }); }
   $('hudProg').style.width = Math.min(100, run.z / (run.length - 12) * 100).toFixed(1) + '%';
 }
 function banner(msg) { const b = $('banner'); b.textContent = msg; b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }

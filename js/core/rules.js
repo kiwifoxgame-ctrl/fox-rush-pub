@@ -341,7 +341,7 @@ export const laneX = i => -2 + i * 2;
 function lose(s, n, why, x, z) {
   n = Math.min(s.count, Math.max(0, Math.round(n)));
   if (!n) return;
-  if (s.shield > 0 && why !== 'gate') { s.shield--; s.events.push({ e: 'shield', why, x: x ?? s.x, z: z ?? s.z }); return; }
+  if (s.shield > 0 && why !== 'gate') { s.shield--; s.blocks = (s.blocks || 0) + 1; s.events.push({ e: 'shield', why, x: x ?? s.x, z: z ?? s.z }); return; }
   s.count -= n;
   if (why !== 'gate') s.hurt = (s.hurt || 0) + n;                 // 疾行錄「毫髮無傷」用：撞擊、首領、門檻彈開的損失（門的減除不算）
   s.events.push({ e: 'loss', n, why, x: x ?? s.x, z: z ?? s.z });

@@ -346,6 +346,20 @@ export const NEWS = [
         'ボスが全域落雷を始める前に「ボス激怒！全域落雷」と表示されるようになりました（通常ステージとデイリー試練の両方）。'],
     },
   },
+  {
+    id: 28, date: '2026-12-25',
+    title: { 'zh-Hant': '護盾層數顯示＋疾行錄「護身」', 'zh-Hans': '护盾层数显示＋疾行录「护身」', en: 'Shield counter and a new feat, Warded', ja: 'シールド枚数の表示＋疾走録「護身」' },
+    body: {
+      'zh-Hant': ['局內畫面左側多一枚青色小籤，寫著目前有幾層護盾（護身靈符撿到的、緋櫻開局帶的都算）；護盾用完小籤就收起來。',
+        '疾行錄新增「護身」：用護盾擋下撞擊、落雷或結界彈開，累積 3／15／50 次可領靈玉 40／100／200（免費）。從這次更新起開始累計。'],
+      'zh-Hans': ['局内画面左侧多一枚青色小签，写着目前有几层护盾（护身灵符捡到的、绯樱开局带的都算）；护盾用完小签就收起来。',
+        '疾行录新增「护身」：用护盾挡下撞击、落雷或结界弹开，累积 3／15／50 次可领灵玉 40／100／200（免费）。从这次更新起开始累计。'],
+      en: ["A small blue tag on the left side of the screen now shows how many shields you hold during a run, whether from Guardian Charms or from Feiying's starting shield. It hides when the shields run out.",
+        'New feat, Warded: block collisions, boss strikes or barrier knockbacks with a shield. 3 / 15 / 50 blocks earn 40 / 100 / 200 jade (free). Counting starts with this update.'],
+      ja: ['プレイ中、画面の左側に青い小さな札が出て、いま持っているシールドの枚数がわかります（護身の霊符で拾った分も、緋桜の開始時の 1 枚も数えます）。シールドがなくなると札は消えます。',
+        '疾走録に「護身」を追加：シールドで衝突・落雷・結界のはじき返しを防ぐと数が貯まります。3／15／50 回で霊玉 40／100／200（無料）。今回の更新から数え始めます。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

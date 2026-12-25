@@ -2,7 +2,7 @@
 // 存檔欄位：stat = 累積數字、feats = 每項已領到第幾階。雲端合併兩者都取大，不會重領。
 import { MAX_WLV } from './rules.js';
 
-export const STATS = ['kills', 'bosses', 'peak', 'springs', 'orbs', 'urns', 'awaken', 'clean', 'lamps', 'snow', 'trials', 'gales', 'flows', 'fates', 'elites', 'furies', 'wards', 'shocks', 'dodges'];
+export const STATS = ['kills', 'bosses', 'peak', 'springs', 'orbs', 'urns', 'awaken', 'clean', 'lamps', 'snow', 'trials', 'gales', 'flows', 'fates', 'elites', 'furies', 'wards', 'shocks', 'dodges', 'blocks'];
 export const FEAT_JADE = [40, 100, 200];
 const sum = o => Object.values(o || {}).reduce((a, b) => a + (+b || 0), 0);
 // seal：印章上的字（裝飾，各語言相同）；xmas：聖誕限定，活動期間才列出（活動後只留還沒領的）
@@ -25,6 +25,7 @@ export const FEATS = [
   { id: 'wards',   seal: '陣', goals: [3, 15, 40] },   // 第 23 輪：打倒精怪破掉金睛護陣（第 9 關起）
   { id: 'shocks',  seal: '震', goals: [2, 10, 30] },   // 第 25 輪：破陣餘震震倒的異獸（第 9 關起，一局約一隻）
   { id: 'dodges',  seal: '閃', goals: [5, 30, 100] },  // 第 26 輪：首領落雷瞄準自己那條道、落下前閃開
+  { id: 'blocks',  seal: '護', goals: [3, 15, 50] },   // 第 28 輪：護盾（護身靈符、緋櫻開局那層）擋下的次數
   { id: 'trials',  seal: '試', goals: [1, 7, 30] },
   { id: 'heroes',  seal: '仙', goals: [2, 5, 8],        val: s => s.heroes.length },
   { id: 'lamps',   seal: '福', goals: [3, 12, 30], xmas: true },
@@ -50,7 +51,7 @@ export function mergeFeats(m, a, b) {
 export function recordRun(s, run, xmas = false) {
   const st = s.stat, win = run.phase === 'win';
   st.kills += run.kills; st.springs += run.springs || 0; st.urns += run.urns || 0; st.lamps += run.lamps || 0;
-  st.orbs += run.orbs || 0; st.gales += run.gales || 0; st.flows += run.flowGot || 0; st.fates += run.fates || 0; st.elites += run.elites || 0; st.furies += run.furies || 0; st.wards += run.wards || 0; st.shocks += run.shocks || 0; st.dodges += run.dodges || 0;
+  st.orbs += run.orbs || 0; st.gales += run.gales || 0; st.flows += run.flowGot || 0; st.fates += run.fates || 0; st.elites += run.elites || 0; st.furies += run.furies || 0; st.wards += run.wards || 0; st.shocks += run.shocks || 0; st.dodges += run.dodges || 0; st.blocks += run.blocks || 0;
   if (xmas) st.snow += run.orbs || 0;
   st.peak = Math.max(st.peak, run.peak);
   if (run.wlv >= MAX_WLV) st.awaken++;
