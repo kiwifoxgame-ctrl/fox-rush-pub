@@ -269,6 +269,8 @@ export const DICT = {
   fd_dodges: ['閃過 {n} 道瞄準你的首領落雷', '闪过 {n} 道瞄准你的首领落雷', 'Dodge {n} boss strikes aimed at you', '自分を狙うボスの落雷を {n} 回かわす'],
   fn_blocks: ['護身', '护身', 'Warded', '護身'],
   fd_blocks: ['用護盾擋下 {n} 次傷害', '用护盾挡下 {n} 次伤害', 'Block {n} hits with shields', 'シールドで被害を {n} 回防ぐ'],
+  fn_opens: ['乘隙', '乘隙', 'Opportunist', '隙を突く'],
+  fd_opens: ['讓首領露出 {n} 次破綻', '让首领露出 {n} 次破绽', 'Open up bosses {n} times', 'ボスに {n} 回隙を作る'],
   fn_shocks: ['餘震', '余震', 'Aftershock', '余震'],
   fd_shocks: ['用破陣餘震震倒 {n} 隻異獸', '用破阵余震震倒 {n} 只异兽', 'Fell {n} beasts with ward aftershocks', '陣崩しの余震で異獣を {n} 体倒す'],
   fn_elites: ['降精', '降精', 'Elite Hunter', '精怪退治'],

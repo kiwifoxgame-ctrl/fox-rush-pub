@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 20;
+export const SIM_VER = 21;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -36,6 +36,7 @@ export const SPRING = { from: 3, segs: [3, 5, 9], k: 0.15, min: 2, flow: 8, flow
 // 用另一條亂數，關卡排法與 est 不變；機器人會去撿
 export const CHARM = { from: 5, two: 14, segs: [6, 10], max: 2, jade: 6 };
 // 首領破綻（第 29 輪）：閃過一道瞄準隊伍的落雷（事件 dodge）後 t 秒，首領受到的傷害 ×k；再閃過一道重新計時
+// 第 30 輪：閃過狐火旋風（一定是衝著隊伍那條道來的）也開破綻；兩道交叉的旋風同時過去只算一次
 export const OPEN = { t: 3, k: 1.3 };
 export const FATE = { from: 6, two: 12, add: 1.6 };
 // 金睛精怪（第 18 輪）：第 7 關起每關兩隻（第 15 關起三隻）異獸血較厚、打倒給大量靈玉；用另一條亂數挑，關卡排法與 est 不變
@@ -498,7 +499,11 @@ function stepBoss(s) {
     if (e.k === 'gale' && !e.dead) {   // 旋風：離隊伍 galeAt 起，在 galeSlide 距離內從起點道滑到目標道
       const f = Math.max(0, Math.min(1, (MOVE.galeAt - (e.z - s.z)) / MOVE.galeSlide));
       e.x = e.x0 + (e.tx - e.x0) * (f * f * (3 - 2 * f));
-      if (!e.passed && e.z < s.z - 0.8) { e.passed = true; s.gales = (s.gales || 0) + 1; }   // 閃過一道旋風（疾行錄「破風」）
+      if (!e.passed && e.z < s.z - 0.8) {
+        e.passed = true; s.gales = (s.gales || 0) + 1;
+        if (B.galeHit !== e.vol && !(B.open >= OPEN.t)) { s.opens = (s.opens || 0) + 1; s.events.push({ e: 'open', x: B.x, z: B.z, gale: true }); }   // 第 30 輪：閃過旋風也開破綻
+        if (B.galeHit !== e.vol) B.open = OPEN.t;   // 同一招的另一道旋風打中了就不算
+      }   // 閃過一道旋風（疾行錄「破風」）
     }
   }
   if (B.tele) {
@@ -544,7 +549,7 @@ function stepBoss(s) {
       const l0 = laneOf(s.x), a = (l0 + 1 + Math.floor(r * 2)) % 3;   // a：第一道旋風的起點道（不是玩家那條）
       const pairs = [[a, l0]];
       if (s.level >= 10) pairs.push([l0, a]);                         // 交叉換道，第三條是安全道
-      for (const [from, to] of pairs) s.ents.push({ k: 'gale', z: B.z - 1.2, x: laneX(from), x0: laneX(from), tx: laneX(to), r: 0.75, dead: false });
+      for (const [from, to] of pairs) s.ents.push({ k: 'gale', z: B.z - 1.2, x: laneX(from), x0: laneX(from), tx: laneX(to), r: 0.75, dead: false, vol: B.n });
       B.next = B.t + wait + 0.6;
       s.events.push({ e: 'move', move, x: B.x, z: B.z });
       return;
@@ -631,7 +636,7 @@ export function step(s, targetX) {
       if (!e.dead && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R * 0.4) {
         e.dead = true;
         lose(s, Math.max(2, s.count * MOVE.galeLoss) * s.guard, 'gale', e.x, e.z);
-        s.events.push({ e: 'galehit', x: e.x, z: e.z });
+        s.events.push({ e: 'galehit', x: e.x, z: e.z }); s.boss.galeHit = e.vol;
       }
     } else if (e.k === 'rock') {
       if (!e.hit && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R * 0.6) {

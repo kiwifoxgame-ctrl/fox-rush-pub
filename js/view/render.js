@@ -948,7 +948,7 @@ export { PAL, AMB, XSNOW, GATE_COL, SHOT_SPR, SHOT_ROT, SHOT_SFX, FONT, MAX_SHOW
 
 /** 飄字中心點夾在畫面內：照字數估半寬（全形約一字寬、半形約 0.55），至少離邊 20% 畫面寬 */
 export function floatX(x, str, size, W) {
-  let w = 0; for (const ch of str) w += ch.charCodeAt(0) > 0x2e7f ? 1 : 0.55;
+  let w = 0; for (const ch of str) w += ch.charCodeAt(0) > 0x2e7f ? 1 : 0.6;   // 拉丁字 0.6（粗體實際寬約 0.58；0.55 時英文長飄字會切到畫面邊，第 30 輪）
   const m = Math.min(W / 2, Math.max(W * 0.2, w * size / 2 + size * 0.3));
   return Math.max(m, Math.min(W - m, x));
 }

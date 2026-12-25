@@ -374,6 +374,20 @@ export const NEWS = [
         '修正：デイリー試練「泉湧」で、護身の霊符が霊泉と同じ場所に出て絵と表示が重なることがありました。隣の道にずれるようになりました（聖夜の福灯も同じです）。'],
     },
   },
+  {
+    id: 30, date: '2026-12-26',
+    title: { 'zh-Hant': '閃過旋風也有破綻＋疾行錄「乘隙」', 'zh-Hans': '闪过旋风也有破绽＋疾行录「乘隙」', en: 'Gale dodges open the boss, plus a new Chronicle entry', ja: '旋風をかわしても「隙」＋疾走録「隙を突く」' },
+    body: {
+      'zh-Hant': ['首領破綻：現在閃過首領的狐火旋風，首領一樣會露出破綻（3 秒內受到的傷害 +30%）。兩道交叉的旋風一起閃過算一次；被其中一道捲到就沒有。',
+        '疾行錄新增「乘隙」：累計讓首領露出破綻的次數（閃過瞄準你的落雷或旋風），5／30／100 次各領一次靈玉。從這一版開始累計。'],
+      'zh-Hans': ['首领破绽：现在闪过首领的狐火旋风，首领一样会露出破绽（3 秒内受到的伤害 +30%）。两道交叉的旋风一起闪过算一次；被其中一道卷到就没有。',
+        '疾行录新增「乘隙」：累计让首领露出破绽的次数（闪过瞄准你的落雷或旋风），5／30／100 次各领一次灵玉。从这一版开始累计。'],
+      en: ["Boss openings: dodging a boss's fox-fire gale now opens the boss too (+30% damage taken for 3 seconds). A crossing pair of gales counts once; getting caught by either one gives nothing.",
+        'New Chronicle entry "Opportunist": counts how many times you open up a boss (by dodging an aimed strike or a gale). Claim jade at 5, 30 and 100. Counting starts with this update.'],
+      ja: ['ボスの「隙」：ボスの狐火旋風をかわしたときも隙ができるようになりました（3 秒間ボスへのダメージ +30%）。交差する 2 本の旋風は合わせて 1 回。どちらかに当たると発生しません。',
+        '疾走録に「隙を突く」を追加：ボスに隙を作った回数（自分を狙う落雷や旋風をかわす）を数え、5／30／100 回で霊玉がもらえます。このバージョンから数え始めます。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);
