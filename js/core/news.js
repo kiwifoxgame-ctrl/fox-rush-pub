@@ -388,6 +388,28 @@ export const NEWS = [
         '疾走録に「隙を突く」を追加：ボスに隙を作った回数（自分を狙う落雷や旋風をかわす）を数え、5／30／100 回で霊玉がもらえます。このバージョンから数え始めます。'],
     },
   },
+  {
+    id: 31, date: '2026-12-26',
+    title: { 'zh-Hant': '讓過妖珠、鑽過妖群也有破綻', 'zh-Hans': '让过妖珠、钻过妖群也有破绽', en: 'More ways to open the boss', ja: '妖珠と妖の群れでも「隙」' },
+    body: {
+      'zh-Hant': ['首領破綻：讓過朝你滾來的妖珠（沒射破、也沒被撞到），或從空道鑽過首領喚來的妖群，首領一樣會露出破綻（3 秒內受到的傷害 +30%）。射破妖珠照舊拿靈玉，要靈玉還是要破綻自己選。',
+        '首領的四種招式現在都能乘隙：落雷、旋風、妖珠、妖群。都算進疾行錄「乘隙」。',
+        '結算畫面多一行「首領破綻」，寫出這一局讓首領露出幾次破綻。',
+        '整理：網頁版的程式檔拿掉了只給開發時看的說明文字（測試反饋）。'],
+      'zh-Hans': ['首领破绽：让过朝你滚来的妖珠（没射破、也没被撞到），或从空道钻过首领唤来的妖群，首领一样会露出破绽（3 秒内受到的伤害 +30%）。射破妖珠照旧拿灵玉，要灵玉还是要破绽自己选。',
+        '首领的四种招式现在都能乘隙：落雷、旋风、妖珠、妖群。都算进疾行录「乘隙」。',
+        '结算画面多一行「首领破绽」，写出这一局让首领露出几次破绽。',
+        '整理：网页版的程序文件拿掉了只给开发时看的说明文字（测试反馈）。'],
+      en: ['Boss openings: let an orb that is rolling at you go past (without breaking it or getting hit), or slip through the gap in a summoned pack, and the boss opens up too (+30% damage taken for 3 seconds). Breaking an orb still pays jade, so the choice is yours.',
+        'All four boss moves can now be turned into an opening: strikes, gales, orbs and packs. Every one counts toward the Chronicle entry "Opportunist".',
+        'The results screen has a new line, "Boss openings", showing how many you made in that run.',
+        'Housekeeping: developer-only notes were removed from the web build files (tester feedback).'],
+      ja: ['ボスの「隙」：自分に向かって転がる妖珠をやり過ごす（壊さず、当たらず）か、呼び出された妖の群れの空いた道を抜けると、ボスに隙ができます（3 秒間ボスへのダメージ +30%）。妖珠を壊せば今までどおり霊玉が出るので、どちらを選ぶかは自由です。',
+        'ボスの 4 つの技すべてで隙を作れるようになりました：落雷、旋風、妖珠、妖の群れ。どれも疾走録「隙を突く」に数えます。',
+        'リザルト画面に「ボスの隙」の行を追加。その回で作った隙の回数が出ます。',
+        '整理：ウェブ版のファイルから開発用の説明文を取り除きました（テスターの報告）。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

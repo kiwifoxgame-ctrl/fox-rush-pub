@@ -1,7 +1,6 @@
 // 儲值：APP 用 Google Play Billing（cordova-plugin-purchase，全域 CdvPurchase），網頁試玩版不賣東西。
 // 流程：玩家按購買 → Play 付款 → approved → 伺服器 /acct/iap/verify 驗證並記帳 → 發獎勵、存檔 → finish（消耗型 consume、非消耗型 acknowledge）。
 // APP 在發完獎勵前被關掉也沒關係：下次啟動外掛會再送一次 approved，伺服器回同一張訂單、用戶端用 orderId 去重。
-// ?mockpay：網頁上假裝購買（token "test:..."），要配本機伺服器 IAP_MODE=test。
 import { IS_APP, MOCK_PAY } from './platform.js';
 import { PRODUCTS, productOf } from './shop.js';
 

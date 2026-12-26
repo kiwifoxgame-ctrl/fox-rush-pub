@@ -302,6 +302,7 @@ export const DICT = {
   bossOpen: ['破綻！傷害 +{p}%', '破绽！伤害 +{p}%', 'Opening! +{p}% damage', '隙あり！ダメージ +{p}%'],
   chainHit: ['連中 ×{n}！', '连中 ×{n}！', 'Chain hit ×{n}!', '連続被弾 ×{n}！'],
   dailyXmas: ['聖誕加碼：路上多了聖誕禮盒，打破加分身又得靈玉。', '圣诞加码：路上多了圣诞礼盒，打破加分身又得灵玉。', 'Yule bonus: gift boxes on the road give extra foxes and jade.', '聖誕ボーナス：道に置かれた贈り物を壊すと分身と霊玉が増える。'],
+  r_opens: ['首領破綻', '首领破绽', 'Boss openings', 'ボスの隙'],
   r_boxes: ['聖誕禮盒', '圣诞礼盒', 'Gift boxes', '贈り物の箱'],
   boxJade: ['靈玉 +{n}', '灵玉 +{n}', '+{n} jade', '霊玉 +{n}'],
   fn_heroes: ['群仙會', '群仙会', 'Gathering of Foxes', '群仙の集い'],

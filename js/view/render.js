@@ -113,7 +113,7 @@ export class View {
     this.xmas = false; this.xa = null;
     this.resize();
   }
-  /** 聖誕祭裝飾開關（main.js 依日期或 ?xmas= 設定）；素材第一次開時才畫成離屏圖 */
+  /** 聖誕祭裝飾開關；素材第一次開時才畫成離屏圖 */
   setXmas(on) {
     this.xmas = !!on;
     if (on && !this.xa) this.xa = { lan: lantern(), glan: lantern(128, true), tree: tree(), gifts: [gift(0), gift(1), gift(2)], hat: hat(), holly: holly(), sman: snowman(160) };
@@ -325,6 +325,7 @@ export class View {
         this.floats.push({ str: t('orbJade', { n: e.jade }), col: '#ffe08a', x: e.x, y: 2, z: e.z, life: 0.9 }); sfx('sfx_kill');
       }
       else if (e.e === 'open') {   // 首領破綻（第 29 輪）：閃過瞄準的落雷，首領腳下符陣裂開
+        for (const f of this.floats) if (f.str === t('bossOpen', { p: Math.round((OPEN.k - 1) * 100) })) f.life = 0;   // 連續開破綻（兩排妖群）：上一行字先收掉，不疊字
         this.floats.push({ str: t('bossOpen', { p: Math.round((OPEN.k - 1) * 100) }), col: '#ffe08a', x: 0, y: 5.4, z: e.z, life: 1, big: 1 });   // 寫在首領頭上（和招式橫幅同一個位置），不蓋住首領
         this.fx.push({ k: 'ring', x: e.x, y: 0.4, z: e.z, life: 0.5, t0: 0.5, size: 7 }, { k: 'burst', x: e.x, y: 1.6, z: e.z, life: 0.35, t0: 0.35, size: 3.4 });
         for (let i = 0; i < 10; i++) this.puff(e.x + (Math.random() - 0.5) * 2.6, 0.5 + Math.random() * 2.4, e.z, 'spark', 0.7);

@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 21;
+export const SIM_VER = 22;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -505,6 +505,15 @@ function stepBoss(s) {
         if (B.galeHit !== e.vol) B.open = OPEN.t;   // 同一招的另一道旋風打中了就不算
       }   // 閃過一道旋風（疾行錄「破風」）
     }
+    // 第 31 輪：讓過瞄準隊伍的妖珠（沒射破、沒被撞）、鑽過喚妖群的空道（那一排還有小妖活著、沒撞上）也開破綻
+    if ((e.k === 'orb' ? e.aim : e.call) && !e.dead && !e.passed && e.z < s.z - 0.8) {
+      e.passed = true;
+      const id = e.k === 'orb' ? e.vol : e.rowId, hitId = e.k === 'orb' ? B.orbHit : B.callHit;
+      if (hitId !== id && B.passId !== (e.k === 'orb' ? 'o' : 'c') + id) {   // 同一排兩隻小妖同時過去只算一次；同一招撞上了就不算
+        B.passId = (e.k === 'orb' ? 'o' : 'c') + id; B.open = OPEN.t; s.opens = (s.opens || 0) + 1;
+        s.events.push({ e: 'open', x: B.x, z: B.z, [e.k === 'orb' ? 'orb' : 'call']: true });
+      }
+    }
   }
   if (B.tele) {
     // parts：還沒落下的雷，照時間先後；普通落雷只有一段，連環雷三段
@@ -540,7 +549,7 @@ function stepBoss(s) {
       const l0 = laneOf(s.x), ls = [l0];
       if (s.level >= 10) ls.push((l0 + 1 + Math.floor(r * 2)) % 3);
       const hp = B.hpMax * MOVE.orbHp;
-      for (const l of ls) s.ents.push({ k: 'orb', z: B.z - 1.2, x: laneX(l), hp, hpMax: hp, r: 0.7, v: 4 + Math.floor(s.level / 2), dead: false });
+      for (const l of ls) s.ents.push({ k: 'orb', z: B.z - 1.2, x: laneX(l), hp, hpMax: hp, r: 0.7, v: 4 + Math.floor(s.level / 2), dead: false, vol: B.n, aim: l === l0 });
       B.next = B.t + wait + 0.6;
       s.events.push({ e: 'move', move, x: B.x, z: B.z });
       return;
@@ -565,7 +574,7 @@ function stepBoss(s) {
         for (let l = 0; l < 3; l++) {
           if (l === safe) continue;
           const el = idx++ === lead;
-          const e = { k: 'foe', call: true, z: B.z - 1.2 + row * MOVE.callRow, x: laneX(l), hp: el ? hp * ELITE.hp : hp, hpMax: el ? hp * ELITE.hp : hp, pow, r: 0.55, sprite, dead: false };
+          const e = { k: 'foe', call: true, z: B.z - 1.2 + row * MOVE.callRow, x: laneX(l), hp: el ? hp * ELITE.hp : hp, hpMax: el ? hp * ELITE.hp : hp, pow, r: 0.55, sprite, dead: false, rowId: B.n * 10 + row };
           if (el) e.elite = true;
           s.ents.push(e); pos.push({ x: e.x, z: e.z, elite: el });
         }
@@ -625,11 +634,13 @@ export function step(s, targetX) {
       if (!e.dead && Math.abs(e.z - s.z) < 0.7 && Math.abs(e.x - s.x) < e.r + R * (e.call ? 0.5 : 1)) {   // 喚出的小妖排成一排、只留一條道，判定放窄，大隊伍也鑽得過空道
         e.dead = true;
         wardBreak(s, e);
+        if (e.call) s.boss.callHit = e.rowId;
         lose(s, Math.ceil(e.pow * e.hp / e.hpMax * s.bump), 'foe', e.x, e.z);
       }
     } else if (e.k === 'orb') {
       if (!e.dead && Math.abs(e.z - s.z) < 0.6 && Math.abs(e.x - s.x) < e.r + R * 0.4) {
         e.dead = true;
+        s.boss.orbHit = e.vol;
         lose(s, Math.max(2, s.count * MOVE.orbLoss) * s.guard, 'orb', e.x, e.z);
       }
     } else if (e.k === 'gale') {

@@ -29,13 +29,13 @@ if (Q.get('lang')) save.lang = Q.get('lang');
 setLang(save.lang);
 const snd = new Sound();
 snd.setMusicVol(TEST ? 0 : save.musicVol); snd.setSoundVol(TEST ? 0 : save.soundVol);
-// 有 WebGL 就用 PixiJS 版（手機才跑得到 60fps），沒有才用 Canvas 2D；?gl=0 強制 2D。FPS 診斷模式可換渲染器，所以用 let
+// 有 WebGL 就用 PixiJS 版，沒有才用 Canvas 2D
 const USE_GL = glSupported() && !/[?&]gl=0\b/.test(location.search);
 let view = USE_GL ? new ViewGL($('cv')) : new View2D($('cv'));
-// 聖誕祭：本地時間 12/20–12/26 自動開；?xmas=1／?xmas=0 測試用強制開關
-const XMAS_TEST = DEV ? Q.get('xmas') : null;   // ?xmas=1／0 只在本機開發有效（公開網頁照日期）
+// 聖誕祭：本地時間 12/20–12/26 自動開
+const XMAS_TEST = DEV ? Q.get('xmas') : null;   // 公開網頁照日期
 // 反饋 #112：頁面開著跨過午夜也要照當下日期開關（回主畫面、開一局、主畫面每分鐘各檢查一次），所以是 let
-let fakeNow = null;                              // 本機測試：__fox.setNow('2026-12-24T00:00:05') 假裝現在幾點
+let fakeNow = null;
 const nowDate = () => (fakeNow ? new Date(fakeNow) : new Date());
 let XMAS_ON = xmasOn(nowDate(), XMAS_TEST);
 let EVE_ON = XMAS_ON && eveOn(nowDate(), XMAS_TEST);   // 聖誕夜 12/24–25：金福燈（第 17 輪）
@@ -73,7 +73,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { ad
 // 雲端同步改到本機存檔：重新讀進來（每台裝置自己的語言與音量設定不動）
 cloud.onChange = () => { Object.assign(save, load(store)); if (mode === 'home') { refreshHome(); if (acctView) showAccount(); } };
 
-// 儲值與廣告（APP 才有；網頁試玩版不賣東西、不放廣告，?mockpay 是開發測試用）
+// 儲值與廣告（APP 才有；網頁試玩版不賣東西、不放廣告）
 function grant(id, orderId) {
   if (!applyGrant(save, id, orderId, HEROES.map(h => h.id))) return;
   commit(); snd.sfx('sfx_upgrade');
@@ -127,7 +127,7 @@ function refreshHome() {
 
 // ---------- 每日試煉 ----------
 let dailyCur = null;                                  // 這一局打的是哪一天的試煉（null = 一般關卡）；跨午夜也算開打那天的
-const DAILY_TEST = DEV ? Q.get('day') : null;         // ?day=2026-12-28 本機測試指定日期
+const DAILY_TEST = DEV ? Q.get('day') : null;
 const today = () => dailyOf(DAILY_TEST ? new Date(DAILY_TEST + 'T12:00:00') : nowDate());
 function refreshDaily() {
   const d = today(), b = $('btnDaily'), open = dailyOpen(save), ready = dailyReady(save, d.day);
@@ -457,6 +457,7 @@ function showResult(res) {
     <div class="rrow"><span>${t('r_count')}</span><b>${res.count}</b></div>
     <div class="rrow"><span>${t('r_kills')}</span><b>${res.kills}</b></div>
     <div class="rrow"><span>${t('r_jade')}</span><b>${price('+' + res.jade)}</b></div>
+    ${run.opens ? `<div class="rrow"><span>${t('r_opens')}</span><b>${run.opens}</b></div>` : ''}
     ${run.boxes ? `<div class="rrow"><span>${t('r_boxes')}</span><b>${run.boxes}</b></div>` : ''}
     ${res.prize ? `<div class="rrow"><span>${t('dailyWin')}</span><b>${price('+' + res.prize)}</b></div>` : ''}
     ${res.assisted ? `<div class="rnote assist">${t('r_assisted')}</div>` : ''}
@@ -565,18 +566,18 @@ function perf(dt) {
   if (dt > 0.025) slowT += dt; else slowT = Math.max(0, slowT - dt * 0.5);
   if (slowT > 2) { slowT = 0; view.degrade(); }
 }
-// 實機測試用的 FPS 顯示：網址加 ?fps，或 APP 用 build-app.ps1 -Fps 打包（config.js 的 FR_FPS）
-const fpsEl = (window.FR_FPS || (DEV && /[?&]fps\b/.test(location.search)))   // 反饋 #50：公開網頁版不開診斷面板
+// FPS 顯示（開發用）
+const fpsEl = (window.FR_FPS || (DEV && /[?&]fps\b/.test(location.search)))
  ? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'fps' }) : null;
 let fpsN = 0, fpsT = 0, fpsWorst = 0;
 function fpsTick(dt) {
   fpsN++; fpsT += dt; fpsWorst = Math.max(fpsWorst, dt);
   if (fpsT >= 0.5) { fpsEl.textContent = `[${fpsMode}] ${FPS_MODES[fpsMode]} · ${Math.round(fpsN / fpsT)} fps · max ${Math.round(fpsWorst * 1000)}ms · ${view.W}×${view.H}`; fpsN = 0; fpsT = 0; fpsWorst = 0; }
 }
-// 診斷模式：點 FPS 字樣切換渲染器，實機比較（舊版 render_legacy.js 只有 build-app.ps1 -Fps 的 APP 會帶）。
+// 開發用：切換渲染器
 // WebGL 已經佔用 #cv，Canvas 2D 版改畫在疊上去的 #cv2（不吃觸控，滑動照樣由 #cv 收）
 const FPS_MODES = USE_GL ? ['WebGL', 'WebGL 低解析度', 'Canvas 2D'] : ['Canvas 2D', 'Canvas 2D 低解析度'];
-if (window.FR_FPS) FPS_MODES.push('舊版 2D');   // 舊版渲染器只有 build-app.ps1 -Fps 打包的 APP 會帶
+if (window.FR_FPS) FPS_MODES.push('舊版 2D');
 const mainView = view, mainBudget = view.budget;
 let fpsMode = 0, alt = {}, cv2 = null;
 async function altView(kind) {
@@ -597,7 +598,7 @@ async function setFpsMode(i) {
   try {
     if (USE_GL && name === 'Canvas 2D') v = await altView('2d');
     else if (/舊版/.test(name)) v = await altView('legacy');
-  } catch (e) { toast('沒有舊版渲染器（要用 build-app.ps1 -Fps 打包）'); fpsMode = 0; v = mainView; }
+  } catch (e) { toast('沒有舊版渲染器'); fpsMode = 0; v = mainView; }
   if (v.setXmas) v.setXmas(XMAS_ON);
   if (run) await v.load(run.theme);
   v.resize(); if (run) v.reset(run);
@@ -680,7 +681,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false;   // 反
   if (!paused && !TEST && playing()) showPause(); });
 document.addEventListener('contextmenu', e => e.preventDefault());
 
-// ---------- 測試接口（只在本機開發；公開網頁版只留線上檢查要用的唯讀狀態與機器人快轉，不碰存檔、商店、雲端） ----------
+// ---------- 測試接口 ----------
 const FOX_TEST = {
   save, get run() { return run; }, get mode() { return mode; }, view, WEAPONS, snd,
   start: lv => startRun(lv), startDaily: () => startRun(dailyLevel(save), today()), home: showHome, setBot: v => { bot = v; }, setTarget: x => { targetX = x; },
@@ -694,7 +695,7 @@ window.__fox = DEV ? FOX_TEST : Object.freeze({ get mode() { return mode; },
   setBot(v) { if (v) markAssist(); bot = !!v; }, ff(n, useBot = true) { markAssist(); return FOX_TEST.ff(n, useBot); } });
 
 // 啟動載入畫面：公司標誌＋免責聲明，至少顯示 1 秒（自動測試不等）
-// 啟動品牌畫面只在 APP（或 ?brand=1）：標誌用 JS 建立，網頁版完全不下載；至少顯示 1 秒（自動測試不等）。網頁版維持簡單的載入畫面
+// 啟動品牌畫面只在 APP：標誌用 JS 建立，網頁版完全不下載；至少顯示 1 秒（自動測試不等）。網頁版維持簡單的載入畫面
 document.documentElement.lang = getLang();
 if (BRAND) {
   const ld = $('loading'); ld.classList.add('boot'); $('loadingText').textContent = t('loading');

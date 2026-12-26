@@ -1,4 +1,4 @@
-// 廣告：APP 用 AdMob（@capacitor-community/admob），網頁試玩版不放廣告；?mockpay 用假廣告測流程。
+// 廣告：APP 用 AdMob（@capacitor-community/admob），網頁試玩版不放廣告。
 // 廣告單元 ID 放 config.js 的 window.FR_ADS（沒設就用 Google 公開的測試 ID，不會產生收入也不會違規）。
 // 買了「去廣告」：插頁不放、獎勵廣告直接給獎勵。
 // 預載：初始化後先各載一則獎勵／插頁廣告，每播完一則馬上載下一則；
@@ -7,7 +7,7 @@ import { IS_APP, MOCK_PAY, plugin } from './platform.js';
 
 const TEST_IDS = { rewarded: 'ca-app-pub-3940256099942544/5224354917', interstitial: 'ca-app-pub-3940256099942544/1033173712' };
 const LOAD_WAIT = 15000;
-const MOCK_LOAD = 900;   // ?mockpay 假廣告的載入時間
+const MOCK_LOAD = 900;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export function createAds({ noAds = () => false, onShow = () => {}, onHide = () => {}, onLoading = () => {} } = {}) {
