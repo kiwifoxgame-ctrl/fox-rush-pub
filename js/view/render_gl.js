@@ -2,10 +2,11 @@
 // 做法：全部用物件池裡的 Sprite（同一張貼圖會自動合批）、依深度設 zIndex；地面是一個網格（頂點固定、每格只改 UV）；
 // 文字用 BitmapText（字形進字型圖集，數字改變不必重畫）；矩形用白色 Sprite 染色；分身翻轉用負縮放。
 // 只讀 state，不改規則。量測：node tools/perf_ab.mjs
-import { ROAD, heroOf, isGoodOp, laneOf, flowX, ELITE, OPEN, squadR, warded } from '../core/rules.js';
+import { ROAD, heroOf, isGoodOp, laneOf, flowX, ELITE, OPEN, squadR, warded, MAX_WLV } from '../core/rules.js';
 import { openRing, openAlpha } from './open.js';
 import { eliteRing, eliteAura, eliteWard, furyAlpha } from './elite.js';
 import { t } from '../core/i18n.js';
+import { initQuality, degrade, upgrade, setQuality } from './quality.js';
 import { ATLAS } from './atlas.js';
 import { lantern, tree, gift, hat, holly, snowcap, snowman, hatPlace } from './xmas.js';
 import { springPool, springBeam, springWake } from './spring.js';
@@ -13,7 +14,7 @@ import { demonOrb, snowOrb } from './orb.js';
 import { galeFrame, galeMark, GALE_FRAMES } from './gale.js';
 import { fatePanel, fateSeal } from './fate.js';
 import { charmTalisman, charmGlow, shieldDome, shieldRing } from './charm.js';
-import { PAL, AMB, XSNOW, GATE_COL, SHOT_SPR, SHOT_ROT, SHOT_SFX, FONT, MAX_SHOWN, CAM_H, D0, FAR, loadImage, hash, gateLabel, fateText, floatX, fitSize } from './render.js';
+import { PAL, AMB, XSNOW, GATE_COL, SHOT_SPR, SHOT_ROT, SHOT_SFX, FONT, MAX_SHOWN, CAM_H, D0, FAR, loadImage, hash, gateLabel, fateText, floatX, fitSize, wpnLines, pillFade } from './render.js';
 import { Application, Container, Sprite, Texture, Rectangle, Graphics, MeshSimple, BitmapText } from '../lib/pixi.min.js';
 
 /** 這台裝置能不能用 WebGL（不能就用 Canvas 2D 版） */
@@ -35,8 +36,7 @@ export class View {
     this.sprites = []; this.nSpr = 0; this.texts = new Map(); this.textUsed = []; this.gfx = []; this.nGfx = 0; this.seq = 0;
     this.opt = { floorBuf: true, dynText: true };   // 和 2D 版同介面（診斷模式用；GL 版不分）
     const mobile = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-    const saved = +(localStorage.getItem('fr_px') || 0);
-    this.budget = saved || (mobile ? 1.6e6 : 2.4e6); this.lowFx = saved > 0 && saved < 1e6;
+    initQuality(this, mobile ? 1.6e6 : 2.4e6);   // 畫質：自動／高／省電（view/quality.js）
     this.xmas = false; this.xt = null;
     this.measure();
   }
@@ -104,11 +104,11 @@ export class View {
     this.skyKey = ''; this.buildFloor();
   }
   degrade() {
-    if (this.budget <= 0.45e6) return false;
-    this.budget = Math.max(0.45e6, this.budget * 0.7); this.lowFx = true;
-    try { localStorage.setItem('fr_px', String(Math.round(this.budget))); } catch (e) {}
-    this.resize(); return true;
+    return degrade(this);
   }
+  /** 順暢一段時間後升回一級（反饋 #245） */
+  upgrade() { return upgrade(this); }
+  setQuality(q) { setQuality(this, q); }
   reset(s) {
     this.fx = []; this.floats = []; this.shake = 0; this.flash = 0; this.strike = null;
     this.trail = []; this.shown = []; this.camX = 0; this.lastCount = s.count; this.pop = 0; this.zc = s.z;
@@ -235,6 +235,7 @@ export class View {
           if (e.good) for (let i = 0; i < 8; i++) this.puff(e.x + (Math.random() - 0.5) * 2, 1.4 + Math.random() * 1.6, e.z + 4, this.xmas && i % 2 ? 'fx_snow' : 'spark', 0.6);   // 隊伍前方，不貼鏡頭
         }
         if (e.repel) { this.floats.push({ str: t('repel'), col: '#ffd24a', x: e.x, y: 3.4, z: e.z, life: 1.2, big: 1 }); sfx('sfx_error'); }
+        else if (e.maxed) this.floats.push({ str: t('g_maxGet'), col: '#d8d8d8', x: e.x, y: 3.4, z: e.z, life: 1.2, big: 1 });   // 反饋 #278：已覺醒，沒升級就不放升級音效
         else if (e.good) {
           sfx(e.op === 'wpn' || e.op === 'lvl' ? 'sfx_upgrade' : 'sfx_bloom');
           for (let i = 0; i < 10; i++) this.puff(e.x + (Math.random() - 0.5) * 2, 1 + Math.random() * 1.5, e.z, 'petal');
@@ -282,7 +283,7 @@ export class View {
         sfx('sfx_bloom');
       }
       else if (e.e === 'charm') {   // 護身靈符（第 27 輪）：撿到護盾 +1（滿了給靈玉）
-        this.floats.push({ str: t(e.full ? 'charmJade' : 'charmGet', { n: e.n }), col: e.full ? '#ffd24a' : '#9fe8ff', x: e.x, y: 2.6, z: e.z + 6, life: 1.2, big: 1 });
+        this.floats.push({ str: t(e.full ? 'charmJade' : 'charmGet', { n: e.n }), col: e.full ? '#ffd24a' : '#9fe8ff', x: e.x, y: 3.4, z: e.z + 6, life: 1.2, big: 1 });
         this.fx.push({ k: 'ring', x: s.x, y: 0.9, z: s.z, life: 0.5, t0: 0.5, size: 5.5 });
         for (let i = 0; i < 8; i++) this.puff(e.x + (Math.random() - 0.5) * 1.4, 0.8 + Math.random() * 1.4, e.z + 3, i % 2 ? 'spark' : 'fx_snow', 0.6);
         sfx(e.full ? 'sfx_coin' : 'sfx_bloom');
@@ -385,7 +386,8 @@ export class View {
     this.fx = this.fx.filter(f => { f.life -= dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.vy -= (f.g ?? 9) * dt; if (f.vr) f.rot += f.vr * dt; } return f.life > 0; });
     this.ambient(s);
     if (this.xmas) this.ambient(s, XSNOW);
-    this.floaters(dt); this.countPill(s); this.bossBar(s);
+    // 反饋 #215 #235 #345：門上的字最後才畫（不被福燈、子彈蓋住），分身數牌之後才畫飄字（不被數牌蓋住）
+    this.flushGate(); this.countPill(s); this.floaters(dt); this.bossBar(s);
     if (this.strike) { this.strike.life -= dt; if (this.strike.life <= 0) this.strike = null; }
     const fl = this.flashSp;
     if (this.flash > 0) { if (fl.texture !== this.tex.vign) fl.texture = this.tex.vign; fl.visible = true; fl.position.set(0, 0); fl.width = W; fl.height = H; fl.tint = 0xff283c; fl.alpha = Math.min(1, this.flash * 1.4); }
@@ -676,14 +678,15 @@ export class View {
       }
       const size = Math.min(k * 1.05, w * 1.7 / Math.max(2, label.length));
       if (gt.need) {
-        this.text('≥' + gt.need, cx, y + h * 0.26, Math.min(k * 0.72, w * 1.5 / (String(gt.need).length + 1)), '#fff', 'rgba(60,10,110,.9)', al);
-        this.text(label, cx, y + h * 0.66, fitSize(label, w, size * 0.8), '#fff3b0', 'rgba(60,10,110,.9)', al);
+        this.gtext('≥' + gt.need, cx, y + h * 0.26, Math.min(k * 0.72, w * 1.5 / (String(gt.need).length + 1)), '#fff', 'rgba(60,10,110,.9)', al);
+        this.gtext(label, cx, y + h * 0.66, fitSize(label, w, size * 0.8), '#fff3b0', 'rgba(60,10,110,.9)', al);
       } else if (gt.op === 'wpn') {
         const rot = SHOT_ROT[gt.val], f = ATLAS[SHOT_SPR[gt.val]];
         this.spr(SHOT_SPR[gt.val], cx, y + h * 0.34, rot ? k * 0.9 * f[3] / f[2] * 1.6 : k * 0.9, 1, rot ? -Math.PI / 2 : 0, al);
-        const wl = gt.val === s.wpn ? t('g_lvl', { n: 1 }) : label;   // 和手上同一把：寫「武器 +1」（反饋 #104）
-        this.text(wl, cx, y + h * 0.74, fitSize(wl, w, Math.min(k * 0.55, w * 1.6 / Math.max(2, wl.length))), '#fff', 'rgba(120,60,0,.9)', al);
-      } else this.text(label, cx, y + h * 0.5, fitSize(label, w, size), '#fff', kind === 'bad' ? 'rgba(130,0,25,.9)' : kind === 'gold' ? 'rgba(120,60,0,.9)' : 'rgba(0,50,130,.9)', al);
+        const mx = gt.val === s.wpn && s.wlv >= MAX_WLV, wl = gt.val === s.wpn ? t(mx ? 'g_max' : 'g_lvl', { n: 1 }) : label;   // 和手上同一把：寫「武器 +1」（反饋 #104）；已覺醒寫「已覺醒」（#278）
+        for (const [str, sz, dy] of wpnLines(wl, w, k)) this.gtext(str, cx, y + h * 0.74 + dy * sz, sz, '#fff', mx ? 'rgba(70,70,70,.9)' : 'rgba(120,60,0,.9)', al);
+      } else if (gt.op === 'lvl' && s.wlv >= MAX_WLV) { const ml = t('g_max'); this.gtext(ml, cx, y + h * 0.5, fitSize(ml, w, Math.min(k * 0.8, w * 1.5 / Math.max(2, ml.length))), '#fff', 'rgba(70,70,70,.9)', al); }
+      else this.gtext(label, cx, y + h * 0.5, fitSize(label, w, size), '#fff', kind === 'bad' ? 'rgba(130,0,25,.9)' : kind === 'gold' ? 'rgba(120,60,0,.9)' : 'rgba(0,50,130,.9)', al);
     }
   }
 
@@ -805,14 +808,18 @@ export class View {
       }
     }
   }
+  /** 門上的字先排隊，flushGate 時才畫（疊在福燈、子彈上面） */
+  gtext(str, x, y, size, fill, stroke, alpha = 1) { (this.gq ||= []).push([str, x, y, size, fill, stroke, alpha]); }
+  flushGate() { const q = this.gq || []; for (const a of q) this.text(a[0], a[1], a[2], a[3], a[4], a[5], a[6]); q.length = 0; }
   countPill(s) {
     if (s.phase === 'lose') return;
-    const p = this.proj(s.x, 1.95, s.z - 0.5); if (!p) return;
+    const near = pillFade(s) < 1, fa = near ? 0.85 : 1;   // 反饋 #311：門快到時數牌移到隊伍腳下，不擋門上的門檻數字
+    const p = near ? this.proj(s.x, 0, s.z - 1.5) : this.proj(s.x, 1.95, s.z - 0.5); if (!p) return;
     const size = this.ui * 24 * this.dpr * (1 + this.pop * 0.35), str = String(s.count);
     const w = size * (0.62 * str.length + 0.9), h = size * 1.35, x = p[0] - w / 2, y = Math.max(this.yh * 0.4, p[1] - h);
     const g = this.gr();
-    g.roundRect(x, y, w, h, h / 2).fill({ color: '#1e3c8c', alpha: 0.88 }).stroke({ width: 2 * this.dpr, color: '#ffffff' });
-    this.text(str, p[0], y + h / 2 + size * 0.04, size, '#fff', null);
+    g.roundRect(x, y, w, h, h / 2).fill({ color: '#1e3c8c', alpha: 0.88 }).stroke({ width: 2 * this.dpr, color: '#ffffff' }); g.alpha = fa;
+    this.text(str, p[0], y + h / 2 + size * 0.04, size, '#fff', null, fa);
   }
   bossBar(s) {
     if (s.phase !== 'boss') return;

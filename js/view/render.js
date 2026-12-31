@@ -1,10 +1,11 @@
 // 局內畫面：偽 3D 跑道（地板逐列貼圖）、門、敵人、分身隊伍、彈幕與特效。只讀 state，不改規則。
 // 效能（手機 60fps）：地面畫在低解析度緩衝、文字／分身變體／雲／門板進動態圖集、同色路面合併成一次 fill、
 // 影子與疊加發光各自集中一趟、狀態只在改變時才送、每格不配置閉包（物件池）。量測：node tools/perf.mjs
-import { ROAD, squadR, heroOf, isGoodOp, laneOf, flowX, ELITE, OPEN, warded } from '../core/rules.js';
+import { ROAD, squadR, heroOf, isGoodOp, laneOf, flowX, ELITE, OPEN, warded, MAX_WLV } from '../core/rules.js';
 import { openRing, openAlpha } from './open.js';
 import { eliteRing, eliteAura, eliteWard, furyAlpha } from './elite.js';
 import { t } from '../core/i18n.js';
+import { initQuality, degrade, upgrade, setQuality } from './quality.js';
 import { ATLAS } from './atlas.js';
 import { lantern, tree, gift, hat, holly, snowman, hatPlace } from './xmas.js';
 import { springPool, springBeam, springWake } from './spring.js';
@@ -47,7 +48,7 @@ const CAM_H = 5.2, D0 = 8.5, FAR = 120;
 const imgCache = {};
 export function loadImage(src) {
   return imgCache[src] || (imgCache[src] = new Promise((res, rej) => {
-    const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('img ' + src)); im.src = src;
+    const im = new Image(); im.onload = () => res(im); im.onerror = () => { delete imgCache[src]; rej(new Error('img ' + src)); }; im.src = src;   // 失敗的不快取，重試時重新下載（反饋 #217）
   }));
 }
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -58,6 +59,21 @@ export function fitSize(str, w, size) {
   let u = 0, cjk = false;
   for (const ch of str) { const c = ch.codePointAt(0) > 0x2e7f; u += c ? 1 : ch === ' ' ? 0.3 : 0.58; cjk = cjk || c; }
   return cjk ? Math.min(size, w * 0.86 / u) : size;
+}
+/** 武器門的武器名：英文等長名字有空格時拆兩行、字放大（反饋 #235：三道門並排時「Petal Dance」縮得太小）；回傳 [字, 字級, 行偏移（字級倍數）] */
+export function wpnLines(str, w, k) {
+  const one = fitSize(str, w, Math.min(k * 0.55, w * 1.6 / Math.max(2, str.length)));
+  const sp = [...str.matchAll(/ /g)].map(m => m.index);
+  if (!sp.length || str.length < 7) return [[str, one, 0]];
+  const i = sp.reduce((a, b) => (Math.abs(b - str.length / 2) < Math.abs(a - str.length / 2) ? b : a));
+  const a = str.slice(0, i), b = str.slice(i + 1), L = Math.max(a.length, b.length);
+  const two = fitSize(a.length >= b.length ? a : b, w, Math.min(k * 0.5, w * 1.6 / Math.max(2, L)));
+  return two > one * 1.25 ? [[a, two, -0.5], [b, two, 0.55]] : [[str, one, 0]];
+}
+/** 前方 9 單位內有還沒走過的門：回傳 0.35（數牌移到腳下，反饋 #311），沒有回傳 1 */
+export function pillFade(s) {
+  for (let i = s.head; i < s.ents.length; i++) { const e = s.ents[i]; if (e.z > s.z + 9) break; if (e.k === 'gate' && !e.used && e.z > s.z) return 0.35; }
+  return 1;
 }
 export const fateText = g => g.half ? gateLabel(g).replace(/[0-9]+/, '') + '?' : '?';
 export function gateLabel(g) {
@@ -108,8 +124,7 @@ export class View {
     this.opt = { floorBuf: true, dynText: true }; this.mpat = null;
     // 畫質：像素預算（手機較低）；掉幀時 degrade() 再往下調，並記在本機下次沿用
     const mobile = window.matchMedia && matchMedia('(pointer: coarse)').matches;
-    const saved = +(localStorage.getItem('fr_px') || 0);
-    this.budget = saved || (mobile ? 1.3e6 : 2.4e6); this.lowFx = saved > 0 && saved < 1e6; this.gc = {};
+    initQuality(this, mobile ? 1.3e6 : 2.4e6); this.gc = {};   // 畫質：自動／高／省電（view/quality.js）
     this.xmas = false; this.xa = null;
     this.resize();
   }
@@ -160,11 +175,11 @@ export class View {
   }
   /** 掉幀時降一級畫質（解析度、地面緩衝、天氣粒子）；已經最低回傳 false */
   degrade() {
-    if (this.budget <= 0.45e6) return false;
-    this.budget = Math.max(0.45e6, this.budget * 0.7); this.lowFx = true;
-    try { localStorage.setItem('fr_px', String(Math.round(this.budget))); } catch (e) {}
-    this.resize(); return true;
+    return degrade(this);
   }
+  /** 順暢一段時間後升回一級（反饋 #245） */
+  upgrade() { return upgrade(this); }
+  setQuality(q) { setQuality(this, q); }
   /** 漸層快取（每格重建很貴）；resize 時清空 */
   grad(key, make) { return this.gc[key] || (this.gc[key] = make()); }
   reset(s) {
@@ -255,6 +270,7 @@ export class View {
           if (e.good) for (let i = 0; i < 8; i++) this.puff(e.x + (Math.random() - 0.5) * 2, 1.4 + Math.random() * 1.6, e.z + 4, this.xmas && i % 2 ? 'fx_snow' : 'spark', 0.6);   // 隊伍前方，不貼鏡頭
         }
         if (e.repel) { this.floats.push({ str: t('repel'), col: '#ffd24a', x: e.x, y: 3.4, z: e.z, life: 1.2, big: 1 }); sfx('sfx_error'); }
+        else if (e.maxed) this.floats.push({ str: t('g_maxGet'), col: '#d8d8d8', x: e.x, y: 3.4, z: e.z, life: 1.2, big: 1 });   // 反饋 #278：已覺醒，沒升級就不放升級音效
         else if (e.good) {
           sfx(e.op === 'wpn' || e.op === 'lvl' ? 'sfx_upgrade' : 'sfx_bloom');
           for (let i = 0; i < 10; i++) this.puff(e.x + (Math.random() - 0.5) * 2, 1 + Math.random() * 1.5, e.z, 'petal');
@@ -302,7 +318,7 @@ export class View {
         sfx('sfx_bloom');
       }
       else if (e.e === 'charm') {   // 護身靈符（第 27 輪）：撿到護盾 +1（滿了給靈玉）
-        this.floats.push({ str: t(e.full ? 'charmJade' : 'charmGet', { n: e.n }), col: e.full ? '#ffd24a' : '#9fe8ff', x: e.x, y: 2.6, z: e.z + 6, life: 1.2, big: 1 });
+        this.floats.push({ str: t(e.full ? 'charmJade' : 'charmGet', { n: e.n }), col: e.full ? '#ffd24a' : '#9fe8ff', x: e.x, y: 3.4, z: e.z + 6, life: 1.2, big: 1 });
         this.fx.push({ k: 'ring', x: s.x, y: 0.9, z: s.z, life: 0.5, t0: 0.5, size: 5.5 });
         for (let i = 0; i < 8; i++) this.puff(e.x + (Math.random() - 0.5) * 1.4, 0.8 + Math.random() * 1.4, e.z + 3, i % 2 ? 'spark' : 'fx_snow', 0.6);
         sfx(e.full ? 'sfx_coin' : 'sfx_bloom');
@@ -423,7 +439,8 @@ export class View {
     this.fx = this.fx.filter(f => { f.life -= dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; f.vy -= (f.g ?? 9) * dt; if (f.vr) f.rot += f.vr * dt; } return f.life > 0; });
     this.ambient(s);
     if (this.xmas) this.ambient(s, XSNOW);
-    this.floaters(dt); this.countPill(s); this.bossBar(s);
+    // 反饋 #215 #235 #345：門上的字最後才畫（不被福燈、子彈蓋住），分身數牌之後才畫飄字（不被數牌蓋住）
+    this.flushGate(); this.countPill(s); this.floaters(dt); this.bossBar(s);
     if (this.strike) { this.strike.life -= dt; if (this.strike.life <= 0) this.strike = null; }
     if (this.flash > 0) {
       const gr = this.grad('flash', () => { const r = g.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75);
@@ -754,14 +771,15 @@ export class View {
       const cx = x + w / 2, label = gateLabel(gt);
       const size = Math.min(k * 1.05, w * 1.7 / Math.max(2, label.length));
       if (gt.need) {
-        this.text('≥' + gt.need, cx, y + h * 0.26, Math.min(k * 0.72, w * 1.5 / (String(gt.need).length + 1)), '#fff', 'rgba(60,10,110,.9)');
-        this.text(label, cx, y + h * 0.66, fitSize(label, w, size * 0.8), '#fff3b0', 'rgba(60,10,110,.9)');
+        this.gtext('≥' + gt.need, cx, y + h * 0.26, Math.min(k * 0.72, w * 1.5 / (String(gt.need).length + 1)), '#fff', 'rgba(60,10,110,.9)');
+        this.gtext(label, cx, y + h * 0.66, fitSize(label, w, size * 0.8), '#fff3b0', 'rgba(60,10,110,.9)');
       } else if (gt.op === 'wpn') {
         const rot = SHOT_ROT[gt.val], f = ATLAS[SHOT_SPR[gt.val]];
         this.spr(SHOT_SPR[gt.val], cx, y + h * 0.34, rot ? k * 0.9 * f[3] / f[2] * 1.6 : k * 0.9, 1, rot ? -Math.PI / 2 : 0);
-        const wl = gt.val === s.wpn ? t('g_lvl', { n: 1 }) : label;   // 和手上同一把：寫「武器 +1」（反饋 #104）
-        this.text(wl, cx, y + h * 0.74, fitSize(wl, w, Math.min(k * 0.55, w * 1.6 / Math.max(2, wl.length))), '#fff', 'rgba(120,60,0,.9)');
-      } else this.text(label, cx, y + h * 0.5, fitSize(label, w, size), '#fff', kind === 'bad' ? 'rgba(130,0,25,.9)' : kind === 'gold' ? 'rgba(120,60,0,.9)' : 'rgba(0,50,130,.9)');
+        const mx = gt.val === s.wpn && s.wlv >= MAX_WLV, wl = gt.val === s.wpn ? t(mx ? 'g_max' : 'g_lvl', { n: 1 }) : label;   // 和手上同一把：寫「武器 +1」（反饋 #104）；已覺醒寫「已覺醒」（#278）
+        for (const [str, sz, dy] of wpnLines(wl, w, k)) this.gtext(str, cx, y + h * 0.74 + dy * sz, sz, '#fff', mx ? 'rgba(70,70,70,.9)' : 'rgba(120,60,0,.9)');
+      } else if (gt.op === 'lvl' && s.wlv >= MAX_WLV) { const ml = t('g_max'); this.gtext(ml, cx, y + h * 0.5, fitSize(ml, w, Math.min(k * 0.8, w * 1.5 / Math.max(2, ml.length))), '#fff', 'rgba(70,70,70,.9)'); }
+      else this.gtext(label, cx, y + h * 0.5, fitSize(label, w, size), '#fff', kind === 'bad' ? 'rgba(130,0,25,.9)' : kind === 'gold' ? 'rgba(120,60,0,.9)' : 'rgba(0,50,130,.9)');
     }
     this.A(1);
   }
@@ -889,14 +907,19 @@ export class View {
     const rw = p[2] * (3.4 + squadR(s.count) * 1.6) * (1 + Math.sin(this.time * 5) * 0.04);
     this.A(furyAlpha(s.fury, this.time)); this.blit(this.dyn.c, fr, p[0], p[1], rw / 2.6, 1, 0); this.A(1);
   }
+  /** 門上的字先排隊，flushGate 時才畫（疊在福燈、子彈上面） */
+  gtext(str, x, y, size, fill, stroke) { (this.gq ||= []).push([str, x, y, size, fill, stroke, this.ca]); }
+  flushGate() { const q = this.gq || []; for (const a of q) { this.A(a[6]); this.text(a[0], a[1], a[2], a[3], a[4], a[5]); } q.length = 0; this.A(1); }
   countPill(s) {
     if (s.phase === 'lose') return;
-    const g = this.g, p = this.proj(s.x, 1.95, s.z - 0.5); if (!p) return;
+    const near = pillFade(s) < 1;   // 反饋 #311：門快到時數牌移到隊伍腳下，不擋門上的門檻數字
+    const g = this.g, p = near ? this.proj(s.x, 0, s.z - 1.5) : this.proj(s.x, 1.95, s.z - 0.5); if (!p) return;
+    this.A(near ? 0.85 : 1);
     const size = this.ui * 24 * this.dpr * (1 + this.pop * 0.35), str = String(s.count);
     const w = size * (0.62 * str.length + 0.9), h = size * 1.35, x = p[0] - w / 2, y = Math.max(this.yh * 0.4, p[1] - h);
     g.fillStyle = 'rgba(30,60,140,.88)'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill();
     g.strokeStyle = '#fff'; g.lineWidth = 2 * this.dpr; g.stroke();
-    this.text(str, p[0], y + h / 2 + size * 0.04, size, '#fff', null);
+    this.text(str, p[0], y + h / 2 + size * 0.04, size, '#fff', null); this.A(1);
   }
   bossBar(s) {
     if (s.phase !== 'boss') return;
@@ -950,6 +973,6 @@ export { PAL, AMB, XSNOW, GATE_COL, SHOT_SPR, SHOT_ROT, SHOT_SFX, FONT, MAX_SHOW
 /** 飄字中心點夾在畫面內：照字數估半寬（全形約一字寬、半形約 0.55），至少離邊 20% 畫面寬 */
 export function floatX(x, str, size, W) {
   let w = 0; for (const ch of str) w += ch.charCodeAt(0) > 0x2e7f ? 1 : 0.6;   // 拉丁字 0.6（粗體實際寬約 0.58；0.55 時英文長飄字會切到畫面邊，第 30 輪）
-  const m = Math.min(W / 2, Math.max(W * 0.2, w * size / 2 + size * 0.3));
+  const m = Math.min(W / 2, Math.max(W * 0.2, w * size / 2 + size * 0.5));   // 描邊與字型差異多留半個字（反饋 #345）
   return Math.max(m, Math.min(W - m, x));
 }

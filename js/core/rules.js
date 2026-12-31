@@ -7,7 +7,7 @@ export const DT = 1 / 60;
 export const MAX_COUNT = 9999;
 export const SHOT_RANGE = 22;
 export const BOSS_DIST = 12;
-export const SIM_VER = 22;
+export const SIM_VER = 23;
 
 export const WEAPONS = {
   fire:    { dmg: 1.0,  cd: 0.30, spd: 38, pierce: 1, aoe: 0,   fan: 0 },
@@ -52,7 +52,7 @@ export const flowX = (e, d) => 2 * Math.sin(e.ph + d * SPRING.flowW);
 // gale 狐火旋風（第 13 輪）＝從別條道捲過來、離隊伍 galeAt 時橫移（galeSlide 距離內滑完）到「出招當下玩家那條道」，射不破只能閃；
 // 第 10 關起兩道旋風交叉換道（一道從玩家那條滑出去），剩下第三條是安全道。撞上損失 galeLoss。
 export const BOSS_MOVES = ['orb', 'call', 'gale', 'sweep'];   // 照 (關卡−1)%4 取：4 連環雷、5 妖珠、6 喚妖群、7 旋風
-export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbHp: 0.05, orbLoss: 0.18, rage: 24, callHp: 0.03, callPow: 0.08, callRow: 2.4, galeAt: 7.5, galeSlide: 3, galeLoss: 0.16 };
+export const MOVE = { from: 4, both: 13, first: 1.3, gap: 0.5, orbSpd: 5.5, orbHp: 0.05, orbLoss: 0.18, rage: 24, rageUp: 0.1, rageGap: 1.4, callHp: 0.03, callPow: 0.08, callRow: 2.4, galeAt: 7.5, galeSlide: 3, galeLoss: 0.16 };
 // 每日試煉（第 9 輪）的規則，只在 createRun(level, { trial }) 時生效，一般關卡完全不變：
 // horde 獸潮＝每群異獸後面再跟一群；swift 疾風＝跑得更快、靈玉更多；tide 泉湧＝每段都有靈泉但異獸與首領更硬（第 25 輪：hp 1.3→1.5、首領 ×1.3；原本站定一條道第 6–10 關有五成勝率）；lone 孤膽＝分身少、武器高級，異獸與首領較硬（第 23 輪，反饋 #118：原本站著不動也常能過）；vault 寶庫＝滿路寶甕靈玉、首領更硬；
 // ward 結界陣（第 12 輪）＝岩石／寶甕那段改成人數結界、武器段也一律是結界，大獎多半是乘法、門檻略低（need 倍率）
@@ -137,8 +137,8 @@ export const isGoodOp = op => op === 'add' || op === 'mul' || op === 'wpn' || op
 /** 走進這道門之後的結果（不改 state），測試與機器人共用。wpn = 手上的武器：武器門和手上同一把時改成武器 +1（反饋 #104，原本白走） */
 export function gateResult(count, wlv, g, wpn) {
   if (g.need && count < g.need) return { count: count - repelLoss(count), wlv, repel: true };
-  if (g.op === 'lvl') return { count, wlv: Math.min(MAX_WLV, wlv + g.val) };
-  if (g.op === 'wpn') return g.val === wpn ? { count, wlv: Math.min(MAX_WLV, wlv + 1), same: true } : { count, wlv };
+  if (g.op === 'lvl') return wlv >= MAX_WLV ? { count, wlv, maxed: true } : { count, wlv: Math.min(MAX_WLV, wlv + g.val) };   // maxed：已覺醒，升不上去（反饋 #278：門上改寫「已覺醒」、不放升級音效）
+  if (g.op === 'wpn') return g.val === wpn ? (wlv >= MAX_WLV ? { count, wlv, same: true, maxed: true } : { count, wlv: wlv + 1, same: true }) : { count, wlv };
   return { count: applyOp(count, g.op, g.val), wlv };
 }
 
@@ -146,7 +146,11 @@ export function gateResult(count, wlv, g, wpn) {
 const SEG = 26;
 // 關卡是照「預期玩家強度」出的：預期起始分身與火力隨關卡慢慢長，逼玩家回去強化
 const expStart = level => 5 + Math.min(level - 1, 40) * 0.6;
-const hardness = level => 1 + Math.min(level - 1, 40) * 0.028;
+// 反饋 #327：第 40 關以後原本完全不再變難（強化買滿每關都三星），改成之後每關異獸與首領再硬 POST.k（到第 POST.to 關為止）
+// （異獸血量與撞上扣的分身都 ×postK）
+export const POST = { from: 40, k: 0.01, to: 150 };
+export const postK = level => 1 + Math.max(0, Math.min(level, POST.to) - POST.from) * POST.k;
+const hardness = level => (1 + Math.min(level - 1, 40) * 0.028) * postK(level);
 const wMul = wlv => 1 + 0.4 * (wlv - 1);
 
 export function genLevel(level, opt = {}) {
@@ -209,8 +213,8 @@ export function genLevel(level, opt = {}) {
     for (let i = 0; i < n; i++) {
       const x = full ? -ROAD + 0.7 + (2 * ROAD - 1.4) * (n === 1 ? 0.5 : i / (n - 1))
         : side * (0.6 + i * 1.05);
-      const pow = Math.max(1, Math.round(total / n));
-      const hp = pow * 2.3 * H * wMul(estW) * Math.pow(est, -0.15) * 1.6 * foeHp;
+      const pow = Math.max(1, Math.round(total / n * postK(level)));
+      const hp = pow / postK(level) * 2.3 * H * wMul(estW) * Math.pow(est, -0.15) * 1.6 * foeHp;
       ents.push({ k: 'foe', z: z + (i % 2) * 1.4, x, hp, hpMax: hp, pow, r: 0.55, sprite, dead: false });
     }
     est = Math.max(1, Math.round(est - total * (full ? 0.22 : 0.05)));
@@ -308,7 +312,7 @@ export function genLevel(level, opt = {}) {
     ents.push({ k: 'urn', box: true, z: B.z, x: -2 + Math.floor(rb() * 3) * 2, hp, hpMax: hp, gift: Math.max(1, Math.round(B.est * GIFTBOX.k)), v: GIFTBOX.jade + Math.floor(level / 3), r: 0.6, dead: false });
   }
   const length = z + 10;
-  const bossHp = Math.pow(est, 0.85) * 3.33 * wMul(estW) * H * (7 + Math.min(level, 40) * 0.2) * (TRIAL[T]?.boss || 1);
+  const bossHp = Math.pow(est, 0.85) * 3.33 * wMul(estW) * H * (7 + Math.min(level, 40) * 0.2) * postK(level) * (TRIAL[T]?.boss || 1);
   ents.sort((a, b) => a.z - b.z);
   return { level, theme, ents, length, est, boss: { hp: bossHp, sprite: bossSprite(level) } };
 }
@@ -323,6 +327,9 @@ export function createRun(level, opt = {}) {
   if (T === 'lone') start = Math.max(2, Math.round(start * TRIAL.lone.start));
   const lv = genLevel(level, { xmas: !!opt.xmas, eve: !!opt.xmas && !!opt.eve, trial: T, seed: opt.seed, theme: opt.theme });
   for (const e of lv.ents) if (e.ward) e.lead = lv.ents.find(o => o.elite && Math.abs(o.z - e.z) < 3);   // 金睛護陣：同排異獸連到那隻精怪
+  // 反饋 #344：第一道門的減法不會一次扣光開局分身（每日試煉「孤膽」開局只有 5 隻，原本 −6 直接歸零）
+  const g0 = lv.ents.find(e => e.k === 'gate');
+  if (g0) for (const g of g0.gates) if (g.op === 'sub' && !g.need && g.val >= start) g.val = Math.max(1, Math.ceil(start / 2));
   return {
     level, trial: T, spd: SPEED * (T === 'swift' ? TRIAL.swift.spd : 1), theme: lv.theme, hero: hero.id, length: lv.length, par: lv.est,
     t: 0, z: 0, x: 0, count: start, peak: start,
@@ -524,7 +531,11 @@ function stepBoss(s) {
       // 每日試煉（第 26 輪，反饋 #172）：連續挨雷越打越痛（每連中一道 +TRIAL_ROW），閃過一道就歸零；一般關卡不變
       // 第 27 輪（反饋 #176）：拖太久的全場落雷躲不掉，不算連中、也不加重（連中數照舊留著，不歸零）
       const all = lanes.length === 3, hit = lanes.includes(laneOf(s.x)), row = s.trial && !all ? B.row || 0 : 0;
-      if (hit) lose(s, Math.max(2, s.count * Math.min(1, (B.tele.move ? 0.2 : 0.25) * (1 + TRIAL_ROW * row))) * s.guard, 'boss');
+      // 反饋 #329：全場落雷（拖過 MOVE.rage 秒）一道比一道重（25%、35%、45%…，每道 +MOVE.rageUp）、間隔縮成 MOVE.rageGap 秒，打不贏的局不用乾等半分鐘
+      // （#176 的「不算每日試煉的連中」照舊）
+      const rg = all && B.raged ? (B.rageN = (B.rageN || 0) + 1) : 0;
+      const frac = rg ? 0.25 + MOVE.rageUp * (rg - 1) : (B.tele.move ? 0.2 : 0.25) * (1 + TRIAL_ROW * row);
+      if (hit) lose(s, Math.max(2, s.count * Math.min(1, frac)) * s.guard, 'boss');
       if (hit && row && s.phase !== 'lose') s.events.push({ e: 'rowhit', n: row + 1 });
       if (s.trial && !all) B.row = hit ? row + 1 : 0;
       if (aim && !hit) { s.dodges = (s.dodges || 0) + 1; B.open = OPEN.t; s.opens = (s.opens || 0) + 1; s.events.push({ e: 'dodge' }, { e: 'open', x: B.x, z: B.z }); }   // 落雷瞄準時在那條道、落下時已經閃開（疾行錄「避雷」）
@@ -588,7 +599,7 @@ function stepBoss(s) {
     else if (s.level >= 5 && B.n % 4 === 0) { const safe = Math.floor(r * 3); lanes = [0, 1, 2].filter(i => i !== safe); }
     else lanes = [B.n % 2 || s.trial ? laneOf(s.x) : Math.floor(r * 3)];   // 每日試煉（第 26 輪，反饋 #172）：單道落雷每一道都瞄準隊伍所在的道，站著不動會一直挨打
     B.tele = { move: null, parts: [{ lanes, aim: !rage && lanes.includes(laneOf(s.x)), t: 1.1, t0: 1.1 }] };
-    B.next = B.t + wait;
+    B.next = B.t + (rage ? Math.min(wait, MOVE.rageGap) : wait);
     s.events.push({ e: 'tele', lanes });
   }
 }
@@ -628,7 +639,7 @@ export function step(s, targetX) {
         }
         const good = !res.repel && res.count >= before;
         if (g.hide && good) s.fates = (s.fates || 0) + 1;   // 疾行錄「機緣」
-        s.events.push({ e: 'gate', op: g.op, val: g.val, repel: !!res.repel, good, hide: !!g.hide, same: !!res.same, x: (g.x0 + g.x1) / 2, z: e.z });
+        s.events.push({ e: 'gate', op: g.op, val: g.val, repel: !!res.repel, good, hide: !!g.hide, same: !!res.same, maxed: !!res.maxed, x: (g.x0 + g.x1) / 2, z: e.z });
       }
     } else if (e.k === 'foe') {
       if (!e.dead && Math.abs(e.z - s.z) < 0.7 && Math.abs(e.x - s.x) < e.r + R * (e.call ? 0.5 : 1)) {   // 喚出的小妖排成一排、只留一條道，判定放窄，大隊伍也鑽得過空道

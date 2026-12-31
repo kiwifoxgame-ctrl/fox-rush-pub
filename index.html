@@ -34,6 +34,7 @@
     <button class="round scroll" id="btnFeats"><i></i><em id="featBadge" class="hidden"></em></button>
     <button class="round" id="btnSettings" aria-label="settings">⚙</button>
   </div>
+  <div class="warns"><button class="warn hidden" id="acctWarn"></button><div class="warn hidden" id="saveWarn" role="status"></div></div>
   <div class="logo">
     <h1 id="homeTitle"></h1>
     <p id="homeTag"></p>
@@ -46,7 +47,7 @@
   <div class="home-bottom">
     <div class="lvsel">
       <button class="round" id="lvPrev" aria-label="previous">◀</button>
-      <div class="lvinfo"><b id="lvName"></b><span id="lvTheme"></span><em id="lvStars"></em></div>
+      <button class="lvinfo" id="lvPick"><b id="lvName"></b><span id="lvTheme"></span><em id="lvStars"></em></button>
       <button class="round" id="lvNext" aria-label="next">▶</button>
     </div>
     <button class="btn big" id="btnPlay"></button>
@@ -59,7 +60,7 @@
   </div>
 </div>
 
-<div id="modal" class="modal hidden"><div class="panel" id="panel"></div></div>
+<div id="modal" class="modal hidden"><div class="panel" id="panel" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 <div id="toast" class="toast hidden"></div>
 <div id="adLoading" class="adload hidden"><div class="spin"></div><b id="adLoadingText"></b><button id="adLoadingCancel" class="btn"></button></div>
 <div id="loading" class="loading"><div class="ld-text" id="loadingText">…</div></div>

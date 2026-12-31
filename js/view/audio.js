@@ -32,7 +32,9 @@ export class Sound {
     const a = new Audio(`audio/${name}.mp3`); a.loop = true; a.volume = BGM_VOL * this.musicVol;
     a.play().catch(() => {}); this.bgm = a;
   }
-  get musicOn() { return this.musicVol > 0 && !this.paused; }
+  get musicOn() { return this.musicVol > 0 && !this.paused && !this.hidden; }
+  /** 反饋 #227：頁面切到背景（別的分頁、手機回桌面）時停音樂，回來再接著放 */
+  setHidden(h) { h = !!h; if (h === !!this.hidden) return; this.hidden = h; if (h) { if (this.bgm) this.bgm.pause(); } else if (this.bgm && this.musicOn) this.bgm.play().catch(() => {}); else this.play(this.bgmName, true); }
   /** 音樂音量：有在放就直接改音量（拖動時不重播），從 0 拉上來或拉到 0 才開／停 */
   setMusicVol(v) {
     this.musicVol = clamp01(v);

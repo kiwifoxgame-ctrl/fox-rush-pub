@@ -410,6 +410,32 @@ export const NEWS = [
         '整理：ウェブ版のファイルから開発用の説明文を取り除きました（テスターの報告）。'],
     },
   },
+  {
+    id: 32, date: '2026-12-31',
+    title: { 'zh-Hant': '測試回饋大整理：靈玉分帳、操作與報讀', 'zh-Hans': '测试反馈大整理：灵玉分账、操作与报读', en: 'Big tester-feedback sweep', ja: 'テスター報告をまとめて修正' },
+    body: {
+      'zh-Hant': ['靈玉與疾行錄數字改成每台裝置分帳：兩台裝置各自離線玩、或調過手機時間，靈玉都不會被吃掉或退回。每日試煉會記住每個領過的日期。',
+        '帳號：登出後綁新信箱會從空白存檔開始、換帳號不會把舊帳號進度寫進新帳號；帳號頁顯示玩家 ID，在別處登出或存檔失敗都會提示。',
+        '難度與規則：第 40 關後每關再稍微變難、首領狂怒落雷一道比一道重、第一道減法門不會扣光開局分身、武器已覺醒時升級門寫「已覺醒」、每日試煉場景每 12 天錯開一格。',
+        '畫面：門上文字畫在最上層、英文武器名分兩行、門前數字變淡、飄字不再被數牌蓋住、首領提示移到上方並加底。',
+        '操作：招募前會確認並顯示靈玉、面板是對話視窗且焦點留在裡面、設定整列可點、畫質可選並會自動回升、暫停時可調音量與重來、結算可再玩一次或回主畫面（Esc 回主畫面）、選關清單標出未滿三星、大寫 P 可暫停、背景分頁會停音樂、場景圖載入失敗可重試。'],
+      'zh-Hans': ['灵玉与疾行录数字改成每台设备分账：两台设备各自离线玩、或调过手机时间，灵玉都不会被吃掉或退回。每日试炼会记住每个领过的日期。',
+        '帐号：登出后绑新信箱会从空白存档开始、换帐号不会把旧帐号进度写进新帐号；帐号页显示玩家 ID，在别处登出或存档失败都会提示。',
+        '难度与规则：第 40 关后每关再稍微变难、首领狂怒落雷一道比一道重、第一道减法门不会扣光开局分身、武器已觉醒时升级门写「已觉醒」、每日试炼场景每 12 天错开一格。',
+        '画面：门上文字画在最上层、英文武器名分两行、门前数字变淡、飘字不再被数牌盖住、首领提示移到上方并加底。',
+        '操作：招募前会确认并显示灵玉、面板是对话窗口且焦点留在里面、设置整行可点、画质可选并会自动回升、暂停时可调音量与重来、结算可再玩一次或回主画面（Esc 回主画面）、选关清单标出未满三星、大写 P 可暂停、后台标签页会停音乐、场景图加载失败可重试。'],
+      en: ['Jade and Chronicle counts are now tracked per device: playing offline on two devices, or changing your phone clock, no longer eats or rolls back jade. Daily Trials remember every date you have claimed.',
+        'Accounts: after logging out, a newly linked email starts from a blank save; switching accounts no longer writes the old account\'s progress into the new one. The account page shows your player ID, and you are told when you were logged out elsewhere or a save fails.',
+        'Rules: stages get slightly harder after stage 40, boss rage strikes hit harder one after another, the first subtract gate can no longer wipe your starting pack, upgrade gates say "Awakened" when your weapon already is, and Daily Trial scenery shifts every 12 days.',
+        'Visuals: gate text is drawn on top, English weapon names wrap to two lines, gate counters are dimmer, floating text is no longer hidden behind them, and the boss tip moved to the top with a backing.',
+        'Controls: recruiting asks to confirm and shows your jade, panels are proper dialogs that keep focus, whole settings rows are clickable, quality is selectable and recovers automatically, pause lets you adjust volume or restart, results offer Play again or Home (Esc goes Home), the stage list marks stages under three stars, capital P pauses, music stops in background tabs, and failed scene images can be retried.'],
+      ja: ['霊玉と疾走録の数字を端末ごとに集計するようにしました。2 台で別々にオフラインで遊んだり、端末の時計を変えても、霊玉が消えたり戻ったりしません。日課の試練は受け取った日付をすべて覚えます。',
+        'アカウント：ログアウト後に新しいメールを連携すると空のセーブから始まり、アカウントを切り替えても前のアカウントの進行が新しい方に書き込まれません。アカウント画面に プレイヤー ID を表示し、他所でのログアウトやセーブ失敗も知らせます。',
+        'ルール：第 40 ステージ以降はさらに少しずつ難しく、ボスの怒りの落雷は一発ごとに重く、最初の減算ゲートで初期の分身が全滅しないように、武器が覚醒済みなら強化ゲートに「覚醒済み」と表示、日課の試練の舞台は 12 日ごとにずれます。',
+        '画面：ゲートの文字を最前面に、英語の武器名は 2 行に、ゲート前の数字は薄く、浮き文字が数字札に隠れないように、ボスのヒントを上に移して背景を付けました。',
+        '操作：仲間の招集は確認つきで霊玉を表示、パネルは焦点が中に留まるダイアログに、設定は行全体をタップ可、画質を選べて自動で回復、一時停止中に音量調整とやり直し、リザルトは「もう一度」「ホームへ」（Esc でホーム）、ステージ一覧に星 3 未満を表示、大文字 P で一時停止、バックグラウンドのタブでは音楽を停止、背景画像の読み込み失敗は再試行できます。'],
+    },
+  },
 ];
 export const latestNewsId = () => NEWS.reduce((m, n) => Math.max(m, n.id), 0);
 export const unseenNews = seen => NEWS.filter(n => n.id > (seen || 0)).sort((a, b) => b.id - a.id);

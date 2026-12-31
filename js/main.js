@@ -4,7 +4,7 @@ import { t, setLang, getLang, detectLang, LANGS, LANG_NAMES, pickLang } from './
 import { NEWS, latestNewsId, unseenNews } from './core/news.js';
 import { load, persist, buyUpgrade, buyHero, applyResult, SAVE_KEY } from './core/save.js';
 import { FB_KINDS, FB_MAX, FB_COOLDOWN, platformTag, sendFeedback } from './core/feedback.js';
-import { createCloud, check, KNOWN_ERRORS } from './core/account.js';
+import { createCloud, check, KNOWN_ERRORS, ACCT_KEY, OWNER_KEY } from './core/account.js';
 import { IS_APP, DEV, MOCK_PAY, TRIAL, PLAY_URL, SLOT, BRAND } from './core/platform.js';
 import { applyGrant, noAds, startBonus, shopList, wantsInterstitial, ensureTrialCap, trialBlocks, AD_START_CLONES, AD_DOUBLE } from './core/shop.js';
 import { createAds } from './core/ads.js';
@@ -21,7 +21,8 @@ import { Sound } from './view/audio.js';
 const $ = id => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const TEST = Q.has('test');                       // 自動測試：不彈公告、不放聲音
-const store = (() => { try { localStorage.getItem('x'); return localStorage; } catch { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; } }; } })();
+let NO_STORE = false;   // 反饋 #352：瀏覽器禁止網站儲存資料 → 只能存在記憶體，主畫面要提示
+const store = (() => { try { localStorage.setItem('fr_probe', '1'); localStorage.removeItem('fr_probe'); return localStorage; } catch { NO_STORE = true; const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: k => { delete m[k]; } }; } })();
 
 const save = load(store);
 if (!save.lang) save.lang = detectLang(navigator.language);
@@ -55,9 +56,35 @@ function syncEvent() {
 const cloud = createCloud({ store, base: window.FR_API || '', lang: getLang, slot: SLOT });
 /** 試玩上限是否生效：白名單帳號（伺服器 TRIAL_FULL）不受限 */
 const trialOn = () => TRIAL && !cloud.full;
-const commit = () => { save.at = Date.now(); persist(store, save); cloud.touch(); };
+let saveFail = false;
+/** 存檔：先確認別的分頁沒換帳號（反饋 #204），存不了就提示（反饋 #352） */
+const commit = () => {
+  if (acctChanged()) return;
+  save.at = Date.now();
+  const ok = persist(store, save) && !NO_STORE;
+  if (!ok && !saveFail) toast(t('saveFail'));
+  saveFail = !ok; refreshWarn(); cloud.touch();
+};
+/** 別的分頁換了帳號：這個分頁記憶體裡舊帳號的存檔收回那個帳號的暫存，改讀本機現在的存檔；回傳是不是換了 */
+function acctChanged() {
+  if (!cloud.stale()) return false;
+  const moved = cloud.owner && store.getItem(OWNER_KEY) && JSON.parse(store.getItem(OWNER_KEY)) !== cloud.owner;
+  if (moved) cloud.stashStale(save);
+  cloud.reload();
+  if (!moved) return false;
+  Object.assign(save, load(store));
+  if (mode === 'home') { refreshHome(); if (acctView && modalOpen()) showAccount(); }
+  return true;
+}
+/** 主畫面的提示：存檔存不了（#352）、帳號在別處登出（#351） */
+function refreshWarn() {
+  const sw = $('saveWarn'), aw = $('acctWarn'); if (!sw) return;
+  sw.textContent = t('saveWarn'); sw.title = t('saveFail'); sw.classList.toggle('hidden', !(saveFail || NO_STORE));
+  aw.textContent = t('acctLost'); aw.classList.toggle('hidden', !cloud.lost);
+}
 /** 反饋 #77：同一個瀏覽器開兩個分頁，別的分頁存了比較新的進度就讀進來，免得這個分頁之後用舊進度蓋掉 */
 function adoptNewer() {
+  if (acctChanged()) return;
   const d = load(store);
   if (d.at <= save.at) return;
   Object.assign(save, d);
@@ -68,10 +95,11 @@ function adoptNewer() {
   const p = $('panel'), has = q => modalOpen() && p.querySelector(q);
   if (has('[data-act="up"], .srow .chip.jade')) showUpgrades(); else if (has('[data-act="hero"], [data-act="buyhero"]')) showHeroes(); else if (has('.card.feat')) showFeats();
 }
-addEventListener('storage', e => { if (e.key === SAVE_KEY || e.key === null) adoptNewer(); });
+addEventListener('storage', e => { if (e.key === ACCT_KEY || e.key === OWNER_KEY) { acctChanged(); refreshWarn(); } if (e.key === SAVE_KEY || e.key === null) adoptNewer(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { adoptNewer(); homeClock(); } });
 // 雲端同步改到本機存檔：重新讀進來（每台裝置自己的語言與音量設定不動）
 cloud.onChange = () => { Object.assign(save, load(store)); if (mode === 'home') { refreshHome(); if (acctView) showAccount(); } };
+cloud.onSync = () => refreshWarn();
 
 // 儲值與廣告（APP 才有；網頁試玩版不賣東西、不放廣告）
 function grant(id, orderId) {
@@ -111,6 +139,7 @@ function refreshHome() {
   $('lvTheme').textContent = t('th_' + themeOf(selLevel));
   const st = save.stars[selLevel] || 0;
   $('lvStars').textContent = st ? '★'.repeat(st) + '☆'.repeat(3 - st) : '';
+  if (st) $('lvStars').setAttribute('aria-label', t('starsA', { n: st })); else $('lvStars').removeAttribute('aria-label');
   $('lvPrev').disabled = selLevel <= 1; $('lvNext').disabled = selLevel >= save.level || (trialOn() && selLevel >= save.trialCap);
   $('btnShop').classList.toggle('hidden', !iap.available);
   const adB = $('btnAdStart');
@@ -123,6 +152,11 @@ function refreshHome() {
   refreshTales();
   refreshXmas();
   $('btnPlay').textContent = t('play'); $('btnHeroes').textContent = t('heroes'); $('btnUp').textContent = t('upgrades');
+  // 反饋 #214：圖示按鈕的報讀名稱跟著語言
+  $('btnSettings').setAttribute('aria-label', t('settings')); $('btnShop').setAttribute('aria-label', t('shop'));
+  $('lvPrev').setAttribute('aria-label', t('lvPrevA')); $('lvNext').setAttribute('aria-label', t('lvNextA')); $('btnPause').setAttribute('aria-label', t('pause'));
+  $('lvPick').setAttribute('aria-label', t('level', { n: selLevel }) + '，' + t('lvPickA'));
+  refreshWarn();
 }
 
 // ---------- 每日試煉 ----------
@@ -169,10 +203,10 @@ function showTale(id) {
   const got = readTale(save, id, XMAS_ON);
   if (got) { commit(); refreshHome(); snd.sfx('sfx_coin'); toast(t('taleGot', { n: got })); }
   const open = taleList(save, XMAS_ON).filter(x => taleOpen(save, x, XMAS_ON)), i = open.indexOf(id), x = taleText(id);
-  const nav = (j, s, name) => `<button class="round" data-act="tale" data-id="${open[j] || ''}" aria-label="${name}" ${open[j] ? '' : 'disabled'}>${s}</button>`;
+  const nav = (j, s, name) => `<button class="round" data-act="tale" data-id="${open[j] || ''}" aria-label="${t(name)}" ${open[j] ? '' : 'disabled'}>${s}</button>`;
   openModal(`<div class="tale"><div class="tpic"><img src="${taleImg(id)}" alt=""></div>
     <h2>${x.title}</h2><p class="tland">${id === 'xmas' ? t('taleYule') : t('th_' + id)}</p>${x.body.map(p => `<p class="tp">${p}</p>`).join('')}</div>
-    <div class="foot tnav">${nav(i - 1, '◀', 'previous')}<button class="btn alt" data-act="tales">${t('back')}</button>${nav(i + 1, '▶', 'next')}</div>`);
+    <div class="foot tnav">${nav(i - 1, '◀', 'prevA')}<button class="btn alt" data-act="tales">${t('back')}</button>${nav(i + 1, '▶', 'nextA')}</div>`);
 }
 
 // ---------- 聖誕祭主畫面：橫幅＋每日紅包、雪與燈籠串、狐仙戴紅帽 ----------
@@ -233,8 +267,27 @@ $('btnGift').onclick = () => {
 };
 
 // ---------- 面板 ----------
-function openModal(html) { pauseOpen = false; $('panel').innerHTML = html; $('panel').classList.toggle('xres', html.includes('class="xlan')); $('modal').classList.remove('hidden'); $('panel').scrollTop = 0; }
-function closeModal() { $('modal').classList.add('hidden'); $('panel').innerHTML = ''; shopOpen = false; pauseOpen = false; }
+// 反饋 #330：面板是對話視窗——開著時背景不能聚焦（inert）、焦點移進面板並留在裡面（Tab 繞圈），關掉時回到原本的按鈕
+let modalFrom = null;
+function openModal(html) {
+  pauseOpen = false; const p = $('panel'), was = modalOpen();
+  if (!was) modalFrom = document.activeElement;
+  p.innerHTML = html; p.classList.toggle('xres', html.includes('class="xlan')); $('modal').classList.remove('hidden'); p.scrollTop = 0;
+  const h = p.querySelector('h2'); if (h) { h.id = 'panelTitle'; p.setAttribute('aria-labelledby', 'panelTitle'); } else p.removeAttribute('aria-labelledby');
+  for (const id of ['home', 'hud', 'cv']) $(id).inert = true;
+  p.focus({ preventScroll: true });   // 先停在面板本身（按 Tab 進到第一顆）；不直接停在按鈕或拉桿上，免得 Enter／方向鍵誤觸
+}
+function closeModal() {
+  $('modal').classList.add('hidden'); $('panel').innerHTML = ''; shopOpen = false; pauseOpen = false;
+  for (const id of ['home', 'hud', 'cv']) $(id).inert = false;
+  if (modalFrom && modalFrom.isConnected && !modalFrom.closest('.hidden')) modalFrom.focus({ preventScroll: true }); modalFrom = null;
+}
+function trapTab(e) {
+  const els = [...$('panel').querySelectorAll('input:not([disabled]), textarea:not([disabled]), select, button:not([disabled]), a[href]')];
+  if (!els.length) { e.preventDefault(); return; }
+  const i = els.indexOf(document.activeElement), n = els.length;
+  if (i < 0 || (e.shiftKey && i === 0) || (!e.shiftKey && i === n - 1)) { e.preventDefault(); els[e.shiftKey ? (i <= 0 ? n - 1 : i - 1) : (i < 0 || i === n - 1 ? 0 : i + 1)].focus(); }
+}
 const modalOpen = () => !$('modal').classList.contains('hidden');
 let toastT = 0;
 function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.remove('hidden'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 1400); }
@@ -243,15 +296,15 @@ const closeBtn = () => `<div class="foot"><button class="btn alt" data-act="clos
 
 function showHeroes() {
   const keep = modalOpen() && $('panel').querySelector('.list') ? $('panel').querySelector('.list').scrollTop : 0;  // 買完、換人後停在原處
-  openModal(`<h2>${t('heroes')}</h2><div class="list">` + HEROES.map(h => {
+  openModal(`<h2>${t('heroes')}</h2><div class="srow"><span></span><span class="chip jade"><b class="ico-jade"></b>${save.jade}</span></div><div class="list">` + HEROES.map(h => {
     const own = save.heroes.includes(h.id), on = save.hero === h.id;
     return `<div class="card ${on ? 'on' : ''}"><img src="img/hero_${h.id}.png" alt="">
       <div class="info"><b>${t('h_' + h.id)}</b><span>${t('weapon')}：${t('w_' + h.weapon)}（${t('wd_' + h.weapon)}）</span><span>${t('p_' + h.id)}</span></div>
       ${on ? `<button class="btn small alt" disabled>${t('selected')}</button>`
         : own ? `<button class="btn small alt" data-act="hero" data-id="${h.id}">${t('select')}</button>`
-        : `<button class="btn small" data-act="buyhero" data-id="${h.id}">${price(h.price)}</button>`}</div>`;
+        : `<button class="btn small" data-act="buyhero" data-id="${h.id}" aria-label="${esc(t('buyHeroA', { n: h.price, name: t('h_' + h.id) }))}">${price(h.price)}</button>`}</div>`;
   }).join('') + '</div>' + closeBtn());
-  $('panel').querySelector('.list').scrollTop = keep;
+  $('panel').querySelector('.list').scrollTop = keep || heroKeep; heroKeep = 0;
 }
 /** 疾行錄：里程碑清單，能領的排前面 */
 function showFeats() {
@@ -271,12 +324,33 @@ function gotFeat(n) {
   if (!n) return;
   commit(); snd.sfx('sfx_coin'); toast(t('featGot', { n })); refreshHome(); showFeats();
 }
+/** 反饋 #294：招募角色前先確認（花的靈玉不退） */
+function askHero(id) {
+  const h = heroOf(id), keep = $('panel').querySelector('.list')?.scrollTop || 0;
+  heroKeep = keep;
+  if (save.jade < h.price) { snd.sfx('sfx_error'); toast(t('noJade')); return; }
+  openModal(`<h2>${t('h_' + id)}</h2><div class="card"><img src="img/hero_${id}.png" alt=""><div class="info"><span>${t('heroAsk', { n: h.price, name: t('h_' + id) })}</span></div></div>
+    <div class="srow"><span></span><span class="chip jade"><b class="ico-jade"></b>${save.jade} → ${save.jade - h.price}</span></div>
+    <div class="foot"><button class="btn alt" data-act="heroes">${t('cancel')}</button><button class="btn" data-act="buyhero" data-id="${id}">${t('heroBuy')} ${price(h.price)}</button></div>`);
+}
+let heroKeep = 0;
+let lvMissOnly = false;
+function showLevels() {
+  const top = trialOn() ? Math.min(save.level, save.trialCap) : save.level, all = [];
+  for (let n = 1; n <= top; n++) all.push(n);
+  const miss = all.filter(n => n < save.level && (save.stars[n] || 0) < 3), list = lvMissOnly ? miss : all;
+  openModal(`<h2>${t('lvPick')}</h2><p class="note center">${t('lvMiss', { n: miss.length })}</p><div class="list lvgrid">` + list.map(n => {
+    const st = save.stars[n] || 0, done = n < save.level;
+    return `<button class="lvc ${done && st < 3 ? 'miss' : ''} ${n === selLevel ? 'cur' : ''}" data-act="pickLv" data-lv="${n}" aria-label="${esc(t('level', { n }) + (done ? '，' + t('starsA', { n: st }) : ''))}"><b>${n}</b><i>${done ? '★'.repeat(st) + '☆'.repeat(3 - st) : '—'}</i></button>`;
+  }).join('') + `</div><div class="foot"><button class="btn alt" data-act="close">${t('close')}</button><button class="btn alt" data-act="lvMiss">${t(lvMissOnly ? 'lvAll' : 'lvMissOnly')}</button></div>`);
+  const cur = $('panel').querySelector('.lvc.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
+}
 function showUpgrades() {
   const per = { start: 1, power: 6, jade: 8 };
   openModal(`<h2>${t('upgrades')}</h2><div class="srow"><span></span><span class="chip jade"><b class="ico-jade"></b>${save.jade}</span></div>` + Object.keys(UPGRADES).map(id => {
     const lv = save.up[id], max = lv >= UPGRADES[id].max;
     return `<div class="card"><div class="info"><b>${t('u_' + id)}　${t('lv', { n: lv })}</b><span>${t('ud_' + id, { n: lv * per[id] })}${max ? '' : ' → ' + t('ud_' + id, { n: (lv + 1) * per[id] })}</span></div>
-      ${max ? `<button class="btn small alt" disabled>${t('maxed')}</button>` : `<button class="btn small" data-act="up" data-id="${id}">${price(upCost(id, lv))}</button>`}</div>`;
+      ${max ? `<button class="btn small alt" disabled>${t('maxed')}</button>` : `<button class="btn small" data-act="up" data-id="${id}" aria-label="${esc(t('buyUpA', { n: upCost(id, lv), name: t('u_' + id) }))}">${price(upCost(id, lv))}</button>`}</div>`;
   }).join('') + closeBtn());
 }
 function showShop() {
@@ -328,10 +402,15 @@ function showSettings() {
     <div class="srow"><span>${t('language')}</span><select id="selLang">${LANGS.map(l => `<option value="${l}" ${l === getLang() ? 'selected' : ''}>${LANG_NAMES[l]}</option>`).join('')}</select></div>
     ${volRow('music', save.musicVol)}
     ${volRow('sound', save.soundVol)}
-    <div class="srow"><span>${t('news')}</span><button class="btn small alt" data-act="news">▶</button></div>
-    <div class="srow"><span>${t('account')}</span><button class="btn small alt" data-act="account">▶</button></div>
-    <div class="srow"><span>${t('feedback')}</span><button class="btn small alt" data-act="feedback">▶</button></div>` + closeBtn());
+    <div class="srow"><span>${t('quality')}</span><select id="selQ" aria-label="${t('quality')}">${['auto', 'high', 'low'].map(q => `<option value="${q}" ${q === view.q ? 'selected' : ''}>${t('q_' + q)}</option>`).join('')}</select></div>
+    ${['news', 'account', 'feedback'].map(k => `<div class="srow go" data-act="${k}"><span>${t(k)}</span><button class="btn small alt" data-act="${k}" aria-label="${t(k)}">▶</button></div>`).join('')}` + closeBtn());
+  $('selLang').setAttribute('aria-label', t('language'));
   $('selLang').onchange = e => { save.lang = setLang(e.target.value); commit(); refreshHome(); showSettings(); };
+  $('selQ').onchange = e => { setQuality(e.target.value); };   // 反饋 #245：手動選畫質
+  bindVol();
+}
+/** 音量拉桿的事件（設定、暫停共用） */
+function bindVol() {
   for (const k of ['music', 'sound']) {
     const el = $('vol_' + k), pct = $('volPct_' + k), key = k + 'Vol';
     const show = () => { el.style.setProperty('--p', el.value + '%'); pct.textContent = el.value + '%'; };
@@ -395,7 +474,8 @@ function showAccount(view) {
   const inp = (id, key, type, extra = '') => `<label for="${id}">${t(key)}</label><input id="${id}" type="${type}" ${extra} ${dis}>`;
   const tabs = `<div class="tabs"><button class="${v.startsWith('bind') ? 'on' : ''}" data-act="acctTab" data-id="bind">${t('tabBind')}</button><button class="${v.startsWith('bind') ? '' : 'on'}" data-act="acctTab" data-id="login">${t('tabLogin')}</button></div>`;
   let body;
-  if (v === 'me') body = `<p class="note">${esc(t('signedInAs', { email: cloud.email }))}</p><div class="srow"><span id="acctStatus">${cloudStatus()}</span><button class="btn small alt" data-act="acctSync" ${dis}>${t('syncNow')}</button></div>
+  if (v === 'me') body = `<p class="note">${esc(t('signedInAs', { email: cloud.email }))}</p>
+      <p class="note pid">${esc(t('playerId', { id: cloud.st.playerId || '—' }))}</p><p class="note small">${t('playerIdNote')}</p><div class="srow"><span id="acctStatus">${cloudStatus()}</span><button class="btn small alt" data-act="acctSync" ${dis}>${t('syncNow')}</button></div>
       ${msg}<div class="foot"><button class="btn alt" data-act="acctLogout" ${dis}>${t('logout')}</button><button class="btn alt" data-act="close">${t('close')}</button></div>`;
   else {
     const off = acctAvail === false ? `<div class="msg err">${t('acctOff')}</div>` : '';
@@ -404,7 +484,7 @@ function showAccount(view) {
       : v === 'login' ? inp('acEmail', 'email', 'email', 'autocomplete="email" inputmode="email"') + inp('acPw', 'password', 'password', 'autocomplete="current-password"') + `<button class="btn" data-act="acctGo" ${dis}>${t('tabLogin')}</button><button class="link" data-act="acctTab" data-id="reset">${t('forgot')}</button>`
       : v === 'reset' ? inp('acEmail', 'email', 'email', 'autocomplete="email" inputmode="email"') + `<button class="btn" data-act="acctGo" ${dis}>${t('sendCode')}</button><button class="link" data-act="acctTab" data-id="login">${t('back')}</button>`
       : `<p class="note">${esc(t('codeSent', { email: acctEmail }))}</p>` + inp('acCode', 'codeLabel', 'text', 'inputmode="numeric" maxlength="6" autocomplete="one-time-code"') + inp('acPw', 'newPassword', 'password', 'autocomplete="new-password"') + `<button class="btn" data-act="acctGo" ${dis}>${t('confirm')}</button><button class="link" data-act="acctTab" data-id="login">${t('back')}</button>`;
-    body = `<p class="note">${t('acctIntro')}</p>${off}${tabs}<div class="form">${form}</div>${msg}` + closeBtn();
+    body = `${cloud.lost ? `<div class="msg err">${t('acctLostNote')}</div>` : ''}<p class="note">${t('acctIntro')}</p>${off}${tabs}<div class="form">${form}</div>${msg}` + closeBtn();
   }
   const keep = {}; for (const id of ['acEmail', 'acPw', 'acCode']) if ($(id)) keep[id] = $(id).value;
   openModal(`<h2>${t('account')}</h2>` + body);
@@ -426,9 +506,10 @@ async function acctGo() {
     else if (v === 'login') await cloud.login(email, pw);
     else if (v === 'reset') { await cloud.resetRequest(email); acctEmail = email; acctView = 'resetCode'; }
     else if (v === 'resetCode') await cloud.resetConfirm(email, code, pw);
-    Object.assign(save, load(store)); refreshHome();
-    if ((v === 'login' || v === 'resetCode') && cloud.switched) acctMsg = t('acctSwitched');   // 反饋 #140：換了帳號，說明上一個帳號的進度去哪了
+    if ((v === 'login' || v === 'resetCode' || v === 'bindCode') && cloud.switched) acctMsg = t('acctSwitched');   // 反饋 #140：換了帳號，說明上一個帳號的進度去哪了
   } catch (e) { acctMsg = errText(e); acctErr = true; snd.sfx('sfx_error'); }
+  // 反饋 #151：換帳號時就算讀雲端失敗，本機已經是新帳號的存檔，畫面也要照本機重讀（不能留著前一個帳號的進度再存回去）
+  if (v === 'login' || v === 'resetCode' || v === 'bindCode') { Object.assign(save, load(store)); refreshHome(); refreshWarn(); }
   acctBusy = false;
   if (acctView && modalOpen()) showAccount();
 }
@@ -437,7 +518,11 @@ let pauseOpen = false;   // 反饋 #78：Esc 只收暫停視窗，不會把結�
 function showPause() {
   if (!playing()) return;   // 勝負已定、等結算的那一秒不能暫停
   paused = true;
-  openModal(`<h2>${t('pause')}</h2><div class="foot" style="flex-direction:column"><button class="btn" data-act="resume">${t('resume')}</button><button class="btn alt" data-act="quit">${t('quit')}</button></div>`);
+  // 反饋 #312：暫停時可以調音量、重新開始；#228：放棄前說明這局撿到的靈玉不會帶回去
+  openModal(`<h2>${t('pause')}</h2>${volRow('music', save.musicVol)}${volRow('sound', save.soundVol)}
+    ${run.jade > 0 ? `<p class="note">${t('quitNote', { n: run.jade })}</p>` : ''}
+    <div class="foot" style="flex-direction:column"><button class="btn" data-act="resume">${t('resume')}</button><button class="btn alt" data-act="restart">${t('restart')}</button><button class="btn alt" data-act="quit">${t('quit')}</button></div>`);
+  bindVol();
   pauseOpen = true;
 }
 /** 聖誕祭的結算面板：朱紅金框、兩角吊福字燈籠、橫幅（只動畫面） */
@@ -447,14 +532,17 @@ function xmasResDeco() {
   if (!xLanUrl) xLanUrl = lantern(64).toDataURL();
   return `<img class="xlan l" src="${xLanUrl}" alt=""><img class="xlan r" src="${xLanUrl}" alt=""><div class="xribbon">${t('xmasTitle')}</div>`;
 }
+/** 反饋 #295：幾隻以上拿 2／3 星（rules.js 的 settle：par×0.2、par×0.5） */
+const starNeed = r => ({ a: Math.ceil(r.par * 0.2), b: Math.ceil(r.par * 0.5) });
 function showResult(res) {
   const lv = run.level; paused = false;
   lastRes = res;
   const dbl = ads.available && res.jade > 0 && !res.doubled
     ? `<div class="foot"><button class="btn small" data-act="adDouble">${noAds(save) ? t('adDouble').replace('📺', '🎁') : t('adDouble')}</button></div>` : '';
   openModal(`${xmasResDeco()}<h2>${t(res.win ? 'win' : 'lose')}</h2>
-    ${res.win ? `<div class="stars">${'★'.repeat(res.stars)}<i>${'★'.repeat(3 - res.stars)}</i></div>` : ''}
+    ${res.win ? `<div class="stars" role="img" aria-label="${t('starsA', { n: res.stars })}">${'★'.repeat(res.stars)}<i>${'☆'.repeat(3 - res.stars)}</i></div>` : ''}
     <div class="rrow"><span>${t('r_count')}</span><b>${res.count}</b></div>
+    ${res.win && !dailyCur && res.stars < 3 ? `<div class="rnote star">${t('starRule', starNeed(run))}</div>` : ''}
     <div class="rrow"><span>${t('r_kills')}</span><b>${res.kills}</b></div>
     <div class="rrow"><span>${t('r_jade')}</span><b>${price('+' + res.jade)}</b></div>
     ${run.opens ? `<div class="rrow"><span>${t('r_opens')}</span><b>${run.opens}</b></div>` : ''}
@@ -466,9 +554,12 @@ function showResult(res) {
     ${res.tale ? `<div class="rfeat">${t('taleUnlock')}</div>` : ''}
     ${dbl}
     ${res.win ? '' : `<div class="tip">${t('loseTip')}</div>`}
+    ${res.win && !res.assisted && !dailyCur ? `<div class="foot"><button class="btn small alt" data-act="retry" data-lv="${lv}">${t('replay')}</button></div>` : ''}
     <div class="foot"><button class="btn alt" data-act="home">${t('home')}</button>
     ${dailyCur ? `<button class="btn" data-act="daily">${t('retry')}</button></div>`
     : `<button class="btn" data-act="${res.win && !res.assisted ? 'next' : 'retry'}" data-lv="${res.win && !res.assisted ? lv + 1 : lv}">${t(res.win && !res.assisted ? 'next' : 'retry')}</button></div>`}`);
+  // 反饋 #372：鍵盤玩家結算後直接按 Enter＝下一關／再試一次（焦點放在主按鈕），Esc＝回主畫面
+  const main = [...$('panel').querySelectorAll('.foot .btn:not(.alt)')].pop(); if (main) main.focus({ preventScroll: true });
 }
 
 $('modal').addEventListener('click', e => {
@@ -491,12 +582,18 @@ $('modal').addEventListener('click', e => {
   else if (act === 'acctSync') { acctBusy = true; showAccount(); cloud.sync().then(() => { acctBusy = false; acctMsg = cloud.status === 'ok' ? '' : errText(new Error(cloud.lastError)); acctErr = cloud.status !== 'ok'; if (acctView && modalOpen()) showAccount(); }); }
   else if (act === 'acctLogout') { acctBusy = true; showAccount(); cloud.logout().then(() => { acctBusy = false; showAccount('login'); }); }
   else if (act === 'hero') { save.hero = id; commit(); refreshHome(); showHeroes(); }
-  else if (act === 'buyhero') { if (buyHero(save, id)) { snd.sfx('sfx_upgrade'); commit(); refreshHome(); showHeroes(); } else { snd.sfx('sfx_error'); toast(t('noJade')); } }
+  else if (act === 'buyhero' && !$('panel').querySelector('[data-act="heroes"]')) askHero(id);
+  else if (act === 'buyhero') { if (buyHero(save, id)) { snd.sfx('sfx_upgrade'); commit(); refreshHome(); showHeroes(); } else { snd.sfx('sfx_error'); toast(t('noJade')); showHeroes(); } }
+  else if (act === 'heroes') showHeroes();
+  else if (act === 'pickLv') { selLevel = +b.dataset.lv; closeModal(); refreshHome(); }
+  else if (act === 'lvMiss') { lvMissOnly = !lvMissOnly; showLevels(); }
   else if (act === 'up') { if (buyUpgrade(save, id)) { snd.sfx('sfx_upgrade'); commit(); refreshHome(); showUpgrades(); } else { snd.sfx('sfx_error'); toast(t('noJade')); } }
   else if (act === 'news') showNews([...NEWS].sort((a, b) => b.id - a.id));
   else if (act === 'newsok') { save.newsSeen = latestNewsId(); commit(); closeModal(); }
   else if (act === 'resume') { paused = false; closeModal(); }
-  else if (act === 'quit' || act === 'home') { paused = false; selLevel = save.level; showHome(); }
+  else if (act === 'restart' && run) { paused = false; if (dailyCur) startRun(dailyLevel(save), dailyCur); else startRun(run.level); }
+  // 反饋 #243：回主畫面時選關停在剛玩的那一關（過關就停在下一關）
+  else if (act === 'quit' || act === 'home') { paused = false; if (run && !dailyCur) selLevel = Math.min(save.level, run.level + (run.phase === 'win' && act === 'home' ? 1 : 0)); showHome(); }
   else if (act === 'next' && run && wantsInterstitial(save, run.level, true, ads.lastInterstitial, Date.now())) ads.interstitial().then(() => startRun(+b.dataset.lv));
   else if (act === 'next' || act === 'retry') startRun(+b.dataset.lv);
   else if (act === 'iap') { b.disabled = true; iap.buy(id).then(() => { if (shopOpen) showShop(); }); }
@@ -523,6 +620,9 @@ $('btnTales').onclick = () => { snd.sfx('sfx_click'); showTales(); };
 $('btnFeats').onclick = () => { snd.sfx('sfx_click'); showFeats(); };
 $('btnSettings').onclick = () => { snd.sfx('sfx_click'); showSettings(); };
 $('btnShop').onclick = () => { snd.sfx('sfx_click'); showShop(); };
+$('acctWarn').onclick = () => { snd.sfx('sfx_click'); showAccount('login'); };
+// 選關清單（反饋 #243 #373）：點關卡名稱打開全部關卡，標出沒拿滿三星的，可只看那些
+$('lvPick').onclick = () => { snd.sfx('sfx_click'); showLevels(); };
 $('btnAdStart').onclick = () => { snd.sfx('sfx_click'); ads.rewarded().then(ok => { if (ok) { adStartBonus = AD_START_CLONES; snd.sfx('sfx_coin'); } else if (adFailMsg()) toast(adFailMsg()); refreshHome(); }); };
 $('adLoadingCancel').onclick = () => ads.cancelLoading();
 $('lvPrev').onclick = () => { selLevel--; refreshHome(); };
@@ -538,13 +638,21 @@ async function startRun(level, daily = null) {
   const extra = startBonus(save) + adStartBonus;   // 新手禮包永久 +5、看廣告換的這一局 +10
   if (extra) { s.count += extra; s.peak = s.count; }
   adStartBonus = 0;
-  await view.load(s.theme);
+  // 反饋 #217：場景圖下載失敗不會一直卡在載入畫面：提示、可以重試或回主畫面
+  try { await view.load(s.theme); }
+  catch (err) {
+    $('loading').classList.add('hidden');
+    if (mode === 'run') { mode = 'home'; run = null; $('hud').classList.add('hidden'); $('home').classList.remove('hidden'); refreshHome(); }
+    openModal(`<h2>⚠</h2><p class="note">${t('loadFail')}</p>
+      <div class="foot"><button class="btn alt" data-act="close">${t('home')}</button><button class="btn" data-act="${daily ? 'daily' : 'retry'}" data-lv="${level}">${t('retry')}</button></div>`);
+    return;
+  }
   view.resize(); view.reset(s);
   run = s; targetX = 0; acc = 0; paused = false; endT = 0; mode = 'run'; dailyCur = daily; if (!daily) selLevel = level;
   $('loading').classList.add('hidden'); $('home').classList.add('hidden'); $('hud').classList.remove('hidden');
   $('hudLevel').textContent = daily ? t('tr_' + daily.mod) : t('level', { n: level });
   $('banner').classList.add('hidden');
-  const hint = $('hint'); hint.textContent = daily ? t('td_' + daily.mod) : t('hint'); hint.classList.toggle('hidden', !daily && save.tut && level > 1);
+  const hint = $('hint'); hint.classList.remove('boss'); hint.textContent = daily ? t('td_' + daily.mod) : t('hint'); hint.classList.toggle('hidden', !daily && save.tut && level > 1);
   snd.play('bgm_battle');
   hudSh = -1; hud();
 }
@@ -560,12 +668,15 @@ function hud() {
 }
 function banner(msg) { const b = $('banner'); b.textContent = msg; b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; }
 
-// 掉幀偵測：一局中累積約 2 秒低於 ~40fps 就降一級畫質（解析度、天氣粒子），記在本機
-let slowT = 0;
+// 掉幀偵測：一局中累積約 2 秒低於 ~40fps 就降一級畫質（解析度、天氣粒子），記在本機；
+// 反饋 #245：之後連續順暢 20 秒就升回一級（省電模式鎖 30fps 降下去的，關掉省電後會自己恢復）；設定裡也能手動選
+let slowT = 0, goodT = 0;
 function perf(dt) {
-  if (dt > 0.025) slowT += dt; else slowT = Math.max(0, slowT - dt * 0.5);
+  if (dt > 0.025) { slowT += dt; goodT = 0; } else { slowT = Math.max(0, slowT - dt * 0.5); goodT += dt; }
   if (slowT > 2) { slowT = 0; view.degrade(); }
+  if (goodT > 20) { goodT = 0; view.upgrade?.(); }
 }
+function setQuality(q) { mainView.setQuality(q); if (view !== mainView) view.setQuality?.(q); slowT = goodT = 0; }
 // FPS 顯示（開發用）
 const fpsEl = (window.FR_FPS || (DEV && /[?&]fps\b/.test(location.search)))
  ? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'fps' }) : null;
@@ -634,7 +745,7 @@ function tick(now) {
         step(run, bot ? botTarget(run) : targetX);
         if (run.events.length) {
           for (const e of run.events) {
-            if (e.e === 'boss') { banner(t('bossWarn')); snd.play('bgm_boss'); const h = $('hint'); h.textContent = t('hintBoss'); h.classList.remove('hidden'); setTimeout(() => h.classList.add('hidden'), 3500); }
+            if (e.e === 'boss') { banner(t('bossWarn')); snd.play('bgm_boss'); const h = $('hint'); h.textContent = t('hintBoss'); h.classList.remove('hidden'); h.classList.add('boss'); setTimeout(() => h.classList.add('hidden'), 3500); }   // 反饋 #284：首領提示放上方、加底色，不疊在終點線上
             if (e.e === 'move') $('banner').classList.add('hidden');   // 反饋 #125：首領出招時「首領來襲」橫幅還沒退，和招式名疊在一起 → 先收掉
             if (e.e === 'gate') { $('hint').classList.add('hidden'); if (!save.tut) { save.tut = true; commit(); } }
           }
@@ -659,27 +770,40 @@ const cv = $('cv');
 let drag = null;
 // 反饋 #126：只跟第一根手指（記 pointerId）；第二指碰到畫面不換起點，放開第二指也不中斷拖曳
 cv.addEventListener('pointerdown', e => { snd.unlock(); if (drag) return; drag = { id: e.pointerId, x: e.clientX, t: targetX }; try { cv.setPointerCapture?.(e.pointerId); } catch { /* 指標已經不在了 */ } });
-cv.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id && run) targetX = Math.max(-ROAD, Math.min(ROAD, drag.t + (e.clientX - drag.x) * view.dpr / view.ppu0 * 1.25)); });
+// 反饋 #244：拖過路邊時把起點跟著移，往回拖馬上就動（原本多拖的距離要先退回來）
+cv.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id || !run) return;
+  const raw = drag.t + (e.clientX - drag.x) * view.dpr / view.ppu0 * 1.25;
+  targetX = Math.max(-ROAD, Math.min(ROAD, raw));
+  if (raw !== targetX) { drag.t = targetX; drag.x = e.clientX; }
+});
 const dragEnd = e => { if (drag && e.pointerId === drag.id) drag = null; };
 addEventListener('pointerup', dragEnd); addEventListener('pointercancel', dragEnd);
 addEventListener('blur', () => { drag = null; });
 addEventListener('pointerdown', () => snd.unlock(), { once: true });
 addEventListener('keydown', e => {
+  snd.unlock();   // 反饋 #332：只用鍵盤玩也要有聲音（瀏覽器允許按鍵解鎖音訊）
+  if (e.key === 'Tab' && modalOpen()) trapTab(e);
   if (e.key === 'Escape' && mode === 'home' && modalOpen()) { escPanel(); return; }
+  if (e.key === 'Escape' && mode === 'run' && modalOpen() && !pauseOpen) { const h = $('panel').querySelector('.foot [data-act="home"]'); if (h) { h.click(); return; } }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) { if (e.key === 'Enter' && acctView && e.target instanceof HTMLInputElement) acctGo(); return; }
   keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
-  if (e.key === 'Escape' || e.key === 'p') { if (mode === 'run' && !paused && !modalOpen()) showPause(); else if (paused && pauseOpen) { paused = false; closeModal(); } }
+  // 反饋 #283：大寫 P（Shift／Caps Lock）也能暫停
+  if (e.key === 'Escape' || e.key.toLowerCase() === 'p') { if (mode === 'run' && !paused && !modalOpen()) showPause(); else if (paused && pauseOpen) { paused = false; closeModal(); } }
 });
 /** 反饋 #85：主畫面的面板按 Esc 等於按面板上「關閉／返回／確定」那顆（公告照樣記成看過；送出中的按鈕是 disabled，不會動） */
 function escPanel() {
-  const b = $('panel').querySelector('.foot [data-act="close"], .foot [data-act="fbCancel"], .foot [data-act="tales"], .foot [data-act="newsok"], .foot [data-act="home"]');
+  const b = $('panel').querySelector('.foot [data-act="close"], .foot [data-act="fbCancel"], .foot [data-act="tales"], .foot [data-act="heroes"], .foot [data-act="newsok"], .foot [data-act="home"]');
   if (b) b.click();
 }
 addEventListener('keyup', e => { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
 addEventListener('resize', () => { view.resize(); placeHat(); });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false;   // 反饋 #49：切走視窗收不到 keyup，按鍵狀態清掉
   if (!paused && !TEST && playing()) showPause(); });
-document.addEventListener('contextmenu', e => e.preventDefault());
+// 反饋 #346：輸入欄（信箱、驗證碼、意見回饋）保留右鍵選單，才能貼上／複製
+document.addEventListener('contextmenu', e => { if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) e.preventDefault(); });
+// 反饋 #227：切到別的分頁或回桌面時音樂也停，回來再放
+document.addEventListener('visibilitychange', () => snd.setHidden(document.hidden));
 
 // ---------- 測試接口 ----------
 const FOX_TEST = {

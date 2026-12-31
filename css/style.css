@@ -59,6 +59,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 .lvsel{display:flex;align-items:center;gap:10px;background:rgba(35,22,60,.72);border:2px solid rgba(255,236,190,.85);border-radius:18px;padding:8px 10px}
 .lvinfo{flex:1;text-align:center;display:flex;flex-direction:column;gap:1px;min-width:0}
 .lvinfo b{font-size:20px}
+button.lvinfo{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 .lvinfo span{font-size:13px;opacity:.9}
 .lvinfo em{font-style:normal;font-size:14px;color:#ffd24a;letter-spacing:2px;min-height:18px}
 .row2{display:flex;gap:12px}
@@ -265,3 +266,18 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 /* 聖誕祭：雪夜背景 */
 #home.yule{background-image:url(../img/bg_xmas.jpg)}
 @media (min-aspect-ratio:1/1){#home.yule{background-image:linear-gradient(90deg,rgba(18,14,44,.45),rgba(18,14,44,0) 30%,rgba(18,14,44,0) 70%,rgba(18,14,44,.45)),url(../img/bg_xmas_pc.jpg)}}
+/* 測試反饋 12/30：主畫面提示（存檔存不了 #352、帳號在別處登出 #351）、設定整列可點（#331）、星數條件（#295）、玩家 ID（#205）、首領提示加底（#284） */
+.warns{width:100%;max-width:520px;display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-top:6px;z-index:2}
+.warn{font:inherit;font-size:13px;font-weight:700;line-height:1.35;color:#fff;background:rgba(130,20,40,.9);border:1px solid #ffb3b3;border-radius:10px;padding:6px 10px;text-align:left}
+button.warn{cursor:pointer}
+.srow.go{cursor:pointer}
+.rnote.star{text-align:center;color:#ffe27a;opacity:1}
+.note.pid{user-select:text;-webkit-user-select:text;font-family:monospace;word-break:break-all}
+.note.small{font-size:12px;opacity:.85}
+.hint.boss{bottom:auto;top:17%;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:88vw;padding:6px 16px;border-radius:14px;background:rgba(20,10,40,.78);border:2px solid #ff8a96}
+.panel:focus{outline:none}
+.panel:focus-visible{outline:2px solid #ffe9b8}
+.lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;padding:4px 2px}
+.lvc{font:inherit;color:#fff;background:rgba(60,40,110,.9);border:2px solid rgba(255,236,190,.6);border-radius:12px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.lvc b{font-size:17px}.lvc i{font-style:normal;font-size:11px;color:#ffd24a;letter-spacing:1px}
+.lvc.miss{border-color:#ff9db0;background:rgba(120,30,70,.85)}.lvc.cur{outline:3px solid #ffe27a}
